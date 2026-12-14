@@ -58,3 +58,7 @@ deps:
 	fi
 	@test -f "$(EL_SOURCE)/etc/default/words.json" && test -f "$(EL_SOURCE)/include/yhwh-profile-pic-paleo-2.png" \
 		|| { echo 'Set EL_SOURCE to a yhwh-el checkout with its words and brand image.' >&2; exit 1; }
+
+
+.PHONY: db
+db: ; @cat -- README.md
