@@ -3,19 +3,37 @@
     android:id="@+id/step_history"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="16dp"
+    android:layout_marginTop="12dp"
     android:background="@drawable/message_panel"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingHorizontal="10dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="2dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:accessibilityHeading="true"
-        android:fontFamily="sans-serif-medium"
-        android:text="@string/steps_this_week"
-        android:textColor="@color/text"
-        android:textSize="19sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/steps_this_week"
+            android:textColor="@color/text"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/walk_select_day"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/week_bars"
@@ -24,15 +42,37 @@
         android:layout_marginTop="12dp"
         android:orientation="horizontal" />
 
-    <Button
-        android:id="@+id/open_step_history"
-        style="?android:attr/borderlessButtonStyle"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:minHeight="48dp"
-        android:text="@string/view_step_history"
-        android:textAllCaps="false"
-        android:textColor="@color/accent"
-        android:textSize="15sp" />
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/open_step_history"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="3"
+            android:minHeight="48dp"
+            android:paddingHorizontal="2dp"
+            android:text="@string/view_step_history"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/open_walk_overlay"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            android:contentDescription="@string/walk_overlay_description"
+            android:minHeight="48dp"
+            android:paddingHorizontal="2dp"
+            android:text="@string/walk_overlay"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="15sp" />
+    </LinearLayout>
 </com.thedynamiclinker.yhwh.health.StepHistoryView>

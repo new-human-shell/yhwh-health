@@ -8,32 +8,52 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.LongFunction;
 
 final class WalkStore {
     private static final String DAY = "day";
     private static final String STEPS = "steps";
     private static final String STEP_DAY_PREFIX = "steps.on.";
     private static final Object STEP_COUNTS = new Object();
+    private static final String ACTIVE_DAY = "active_day";
+    private static final String ACTIVE_MINUTE = "active_minute";
+    private static final String ACTIVE_STEPS = "active_steps";
+    private static final String PAUSED = "paused";
+    private static final String ALERTS = "walk_alerts";
+    private static final String GOAL = "step_goal";
+    private static final String MILES = "use_miles";
+    private static final String STRIDE = "stride_cm";
+    private static final String KCAL = "kcal_per_thousand";
     private static final String ENABLED = "enabled";
     private static final String FAILED = "failed";
     private static final String MESSAGE = "message";
     private static final String LEAVE_NEXT = "leave_next";
     private static final String GET_UP_COUNT = "get_up_count";
-    private static final double METERS_PER_STEP = 0.75;
+    private static final int DEFAULT_STRIDE_CM = 75;
 
     record Day(LocalDate date, int steps) {
         boolean recorded() { return steps >= 0; }
     }
 
+    record Minute(long epochMinute, int steps) {}
+
     final SharedPreferences preferences;
+    private final LongFunction<SharedPreferences> minuteFiles;
 
     WalkStore(Context context) {
-        this(context.getSharedPreferences("walking", Context.MODE_PRIVATE));
+        this(context.getSharedPreferences("walking", Context.MODE_PRIVATE),
+                day -> context.getSharedPreferences("walking_minutes_" + day, Context.MODE_PRIVATE));
     }
 
     WalkStore(SharedPreferences preferences) {
+        this(preferences, day -> preferences);
+    }
+
+    WalkStore(SharedPreferences preferences, LongFunction<SharedPreferences> minuteFiles) {
         this.preferences = preferences;
+        this.minuteFiles = minuteFiles;
         synchronized (STEP_COUNTS) {
             if (!preferences.contains(DAY)) return;
             long oldDay = preferences.getLong(DAY, Long.MIN_VALUE);
@@ -78,20 +98,97 @@ final class WalkStore {
     }
 
     void addSteps(int steps, long lastStepMillis) {
-        if (steps <= 0) return;
+        if (steps <= 0 || paused()) return;
         long day = Instant.ofEpochMilli(lastStepMillis).atZone(ZoneId.systemDefault())
                 .toLocalDate().toEpochDay();
+        // A counter batch has only one timestamp. Don't invent individual times for it.
+        long minute = Math.floorDiv(lastStepMillis, 60_000L);
         String key = stepKey(day);
         synchronized (STEP_COUNTS) {
-            long total = (long) preferences.getInt(key, 0) + steps;
-            preferences.edit().putInt(key, (int) Math.min(Integer.MAX_VALUE, total)).apply();
+            int total = preferences.getInt(key, 0);
+            int added = Math.min(steps, Integer.MAX_VALUE - total);
+            if (added <= 0) return;
+            long previousDay = preferences.getLong(ACTIVE_DAY, Long.MIN_VALUE);
+            long previousMinute = preferences.getLong(ACTIVE_MINUTE, Long.MIN_VALUE);
+            int count = preferences.getInt(ACTIVE_STEPS, 0);
+            // Save the live minute with the daily total. Write the per-day archive only
+            // when the minute changes, replacing an absolute count so a replay is harmless.
+            if (day != previousDay || minute != previousMinute) {
+                if (count > 0) {
+                    minuteFiles.apply(previousDay).edit()
+                            .putInt(minutePrefix(previousDay) + previousMinute, count).apply();
+                }
+                count = minuteFiles.apply(day).getInt(minutePrefix(day) + minute, 0);
+            }
+            preferences.edit().putInt(key, total + added)
+                    .putLong(ACTIVE_DAY, day).putLong(ACTIVE_MINUTE, minute)
+                    .putInt(ACTIVE_STEPS, count + added).apply();
         }
     }
+
+    List<Minute> minutes(LocalDate date) {
+        long day = date.toEpochDay();
+        String prefix = minutePrefix(day);
+        List<Minute> minutes = new ArrayList<>();
+        synchronized (STEP_COUNTS) {
+            if (!preferences.contains(stepKey(day))) return minutes;
+            long active = preferences.getLong(ACTIVE_DAY, Long.MIN_VALUE) == day
+                    ? preferences.getLong(ACTIVE_MINUTE, Long.MIN_VALUE) : Long.MIN_VALUE;
+            for (Map.Entry<String, ?> entry : minuteFiles.apply(day).getAll().entrySet()) {
+                if (!entry.getKey().startsWith(prefix) || !(entry.getValue() instanceof Integer count)
+                        || count <= 0) continue;
+                try {
+                    long minute = Long.parseLong(entry.getKey().substring(prefix.length()));
+                    if (minute != active) minutes.add(new Minute(minute, count));
+                } catch (NumberFormatException ignored) {
+                    // Keep the remaining minutes readable.
+                }
+            }
+            if (active != Long.MIN_VALUE) minutes.add(new Minute(active, preferences.getInt(ACTIVE_STEPS, 0)));
+        }
+        minutes.sort(Comparator.comparingLong(Minute::epochMinute));
+        return minutes;
+    }
+
+    private static String minutePrefix(long day) { return "minute." + day + "."; }
 
     private static String stepKey(long day) { return STEP_DAY_PREFIX + day; }
 
     static double distance(int steps, boolean miles) {
-        return steps * METERS_PER_STEP / (miles ? 1_609.344 : 1_000.0);
+        return distance(steps, DEFAULT_STRIDE_CM, miles);
+    }
+
+    private static double distance(long steps, int strideCm, boolean miles) {
+        return steps * (strideCm / 100.0) / (miles ? 1_609.344 : 1_000.0);
+    }
+
+    double estimate(long steps) { return distance(steps, strideCm(), miles()); }
+
+    boolean paused() { return preferences.getBoolean(PAUSED, false); }
+    void setPaused(boolean paused) { preferences.edit().putBoolean(PAUSED, paused).apply(); }
+
+    boolean alertsEnabled() { return preferences.getBoolean(ALERTS, true); }
+    void setAlertsEnabled(boolean enabled) { preferences.edit().putBoolean(ALERTS, enabled).apply(); }
+
+    int goal() { return preferences.getInt(GOAL, 6_000); }
+    void setGoal(int steps) {
+        if (steps > 0) preferences.edit().putInt(GOAL, steps).apply();
+    }
+
+    boolean miles() {
+        String country = Locale.getDefault().getCountry();
+        return preferences.getBoolean(MILES, "US".equals(country) || "GB".equals(country));
+    }
+    void setMiles(boolean miles) { preferences.edit().putBoolean(MILES, miles).apply(); }
+
+    int strideCm() { return preferences.getInt(STRIDE, DEFAULT_STRIDE_CM); }
+    void setStrideCm(int stride) {
+        if (stride > 0) preferences.edit().putInt(STRIDE, stride).apply();
+    }
+
+    int kcalPerThousand() { return preferences.getInt(KCAL, 0); }
+    void setKcalPerThousand(int kcal) {
+        if (kcal >= 0) preferences.edit().putInt(KCAL, kcal).apply();
     }
 
     boolean enabled() {

@@ -23,4 +23,6 @@
     <string name="sleep_times">%1$s – %2$s</string>
     <string name="sleep_duration_format">%1$s h %2$s min</string>
     <string name="sleep_minutes_format">%1$s min</string>
+    <string name="sleep_chart">Sleep chart</string>
+    <string name="sleep_overlay">Overlay steps</string>
 </resources>

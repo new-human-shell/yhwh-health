@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_started">%1$s · Walk started</string>
+    <string name="walk_finished">%1$s · Walk finished</string>
+    <string name="walk_summary">%1$s steps in %2$s</string>
+</resources>

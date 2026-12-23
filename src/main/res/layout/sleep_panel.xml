@@ -83,6 +83,33 @@
             android:textSize="15sp" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+        <Button
+            android:id="@+id/sleep_chart"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/sleep_chart"
+            android:textAllCaps="false"
+            android:textColor="@color/accent" />
+        <Button
+            android:id="@+id/sleep_overlay"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/sleep_overlay"
+            android:textAllCaps="false"
+            android:textColor="@color/accent" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/sleep_status"
         android:layout_width="match_parent"

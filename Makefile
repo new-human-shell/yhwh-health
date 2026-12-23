@@ -3,7 +3,7 @@ ADB ?= adb
 NAME := yhwh-health
 APK := build/outputs/apk/debug/yhwh-health-debug.apk
 GRADLE_CHECK := testDebugUnitTest
-APK_PUBLISHER_REPO ?= https://github.com/the-third-mountain/yhwh.git
+APK_PUBLISHER_REPO ?= https://github.com/new-human-shell/yhwh.git
 APK_PUBLISHER_SOURCE ?= $(if $(wildcard ../yhwh/bin/publish-yhwh-apk),$(abspath ../yhwh),$(CURDIR)/src/yhwh)
 APK_TOOLS_REPO ?= https://github.com/thedynamiclinker/the-third-mountain.git
 
@@ -47,7 +47,7 @@ uninstall:
 	rm -f "$(DESTDIR)$(PREFIX)/bin/$(NAME)" "$(DESTDIR)$(PREFIX)/share/$(NAME)/$(NAME)-debug.apk"
 
 EL_SOURCE ?= $(CURDIR)/src/yhwh-el
-EL_REPO ?= https://github.com/the-third-mountain/yhwh-el.git
+EL_REPO ?= https://github.com/new-human-shell/yhwh-el.git
 EL_REF ?= master
 export YHWH_EL_SOURCE := $(abspath $(EL_SOURCE))
 

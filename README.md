@@ -1,25 +1,58 @@
 # YHWH Health
 
-The **Walk** tab shows today’s steps, estimated distance, and a seven-day
-chart. Open **View step history** for saved daily totals. An existing install
-carries forward the most recent day the previous version saved.
+**Walk** shows the local phone count, goal and estimated distance. Tap today or
+any of the seven bars for hourly history. Tap **View step history** for daily
+totals. Use the date picker, swipe between periods, or switch between day,
+week, month, 13 weeks, year and all recorded months. Tap a bar for its count
+and drill down. Pinch or use + and − to zoom. Drag the enlarged graph left
+or right. On a day, tap an hour to inspect individual minutes. The list
+underneath gives the values without requiring a precise tap. **Share** opens
+Android’s chooser with the visible summary.
 
-Allow physical activity access to record steps. The app needs a hardware step
-counter or step detector. Distance uses 0.75 metres per step. Tracking runs
-in the background with Android’s ongoing notification, including with the
-screen off. Android may batch sensor readings until the phone wakes. The
-service can also restart after reboot when access remains granted. Android’s
-app and permission controls remain available.
+**Step settings** sets the daily goal (initially 6,000), units, step length
+(initially 75 cm), optional estimated kcal per 1,000 steps and walk alerts.
+Daily averages use recorded days only. Goal comparisons use the current target.
+**Pause** stops the local counter until **Resume**, including across reboots.
+A home screen widget shows today’s phone count and progress.
 
-**Diet** keeps daily tallies and recent entries on this device. **Big Dark
-Terror** shows estimated sleep sessions after you enable automatic detection
-on a phone with Google Play services. Sleep and diet entries stay on-device.
+**Big Dark Terror** keeps the original sleep detector and full session list.
+Enable automatic sleep detection on a phone with Google Play services. Open
+**Sleep chart** for zoomable sleep history, or **Overlay** for one day or
+seven aligned days. Purple marks estimated sleep, green marks minutes with
+steps, and gray means neither signal was recorded. Gray cannot distinguish
+inactivity from a phone that was left behind. Sleep estimates can be
+incomplete and usually arrive after waking. Overlapping estimates count once,
+split at local midnight. The chart shows both hours when clocks turn back.
+The app no longer discards sessions after the first 90. Diet is unchanged.
 
-At rest, YHWH alternates his two commands about every ten minutes. Android can
-delay these alerts while idle. During a walk he makes his first promise as soon
-as the phone reports movement and repeats about once a minute. From 8 p.m.
-through 5:59 a.m. local time, he starts with the stars and alternates that line
-with the land promise. The app determines night by the phone’s clock.
+## Data and alerts
+
+The phone needs a step counter or detector and physical activity access.
+Android can batch steps. Each batch goes to its reported minute, even if
+delivered later. Older daily totals have no minute breakdown. The ongoing
+Android tracking notification is silent. A walking alert needs at least 60
+steps in a two-minute window spanning at least 45 seconds with gaps of at most
+45 seconds. The finish summary follows three minutes without a step. Android
+can delay it during sleep. There are no repeated idle or mid-walk messages.
+
+On Android 14 and newer, tap **Source** in step history for optional,
+read-only Health Connect steps from a phone or watch app. The initial view
+covers 30 days. Older history and individual source apps depend on the
+device and permissions. The selected source replaces the local counts in
+History only. It never adds them to the phone total or generates alerts.
+Connected readings stay in memory. Local step minutes and sleep stay on
+the phone.
+
+## Installation
+
+The managed YHWH Health 2 APK has a separate package and signing identity
+from the original locally signed debug app. It installs alongside version
+1.x. Keep that app installed if you need its private history. The new app
+offers a shortcut to silence the older app’s notifications. To update a
+local development installation in place, build without `-PmanagedApk` using
+its original debug signing key. This retains the previous daily totals and
+saved sleep sessions. The managed build uses `-PmanagedApk assembleRelease`
+and is signed separately by the Android publisher.
 
 ## Build
 
