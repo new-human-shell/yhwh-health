@@ -17,7 +17,7 @@ def screen(name):
     return nodes
 def tap(nodes, text):
     for n in nodes:
-        if n.get("text")==text or n.get("resource-id","").endswith("/"+text):
+        if " ".join(n.get("text","").split())==" ".join(text.split()) or n.get("resource-id","").endswith("/"+text):
             a,b,c,d=map(int,re.findall(r"\d+",n.get("bounds")))
             shell("input","tap",(a+c)//2,(b+d)//2)
             return
@@ -27,7 +27,7 @@ try:
     time.sleep(4)
     print(shell("logcat","-d","-s","BackupCheck:I"))
     tap(screen("home"),"walk_backup")
-    tap(screen("backup"),"Cancel")
+    tap(screen("backup"),"CANCEL")
     tap(screen("home2"),"open_step_history")
     nodes = screen("week")
     if not any(n.get("text") == "Day" for n in nodes):
@@ -36,7 +36,16 @@ try:
     tap(nodes,"Day")
     nodes=screen("day")
     tap(nodes,"+")
-    tap(screen("zoom"),"Sleep")
+    nodes=screen("zoom")
+    assert any(n.get("text")=="30 min" for n in nodes)
+    node=next(n for n in nodes if "Values listed below" in n.get("content-desc",""))
+    a,b,c,d=map(int,re.findall(r"\d+",node.get("bounds")))
+    shell("input","tap",a+(c-a)//3,(b+d)//2)
+    nodes=screen("selected")
+    tap(nodes,"See minutes  ›")
+    nodes=screen("minutes")
+    assert any(n.get("text")=="1 min" for n in nodes)
+    tap(nodes,"Sleep")
     tap(screen("sleep"),"Overlay")
     tap(screen("overlay"),"Week")
     tap(screen("overlay-week"),"Steps")
