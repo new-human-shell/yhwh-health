@@ -83,7 +83,7 @@ final class ActivityLog {
         final long start, end, untimed;
         final List<Span> sleep;
         final int minutes;
-        private final long[] stepTotals, asleep;
+        private final long[] stepTotals, asleep, estimates;
 
         // Week rows share wall-clock ticks. Day charts instead use elapsed time.
         private final int[] wall;
@@ -96,9 +96,13 @@ final class ActivityLog {
             wall = minutes == 1440 ? null : new int[minutes];
             stepTotals = new long[minutes + 1];
             asleep = new long[minutes + 1];
+            estimates = new long[minutes + 1];
             for (WalkStore.Minute sample : readings) {
                 long index = sample.epochMinute() - Math.floorDiv(start, MINUTE);
-                if (index >= 0 && index < minutes) stepTotals[(int) index + 1] += sample.steps();
+                if (index >= 0 && index < minutes) {
+                    stepTotals[(int) index + 1] += sample.steps();
+                    estimates[(int) index + 1] += sample.estimated();
+                }
             }
             for (int i = 0; i < minutes; i++) {
                 long left = time(i), right = time(i + 1);
@@ -107,6 +111,7 @@ final class ActivityLog {
                     asleep[i + 1] += Math.max(0, Math.min(span.until(), right) - Math.max(span.from(), left));
                 }
                 stepTotals[i + 1] += stepTotals[i];
+                estimates[i + 1] += estimates[i];
                 asleep[i + 1] += asleep[i];
             }
             untimed = Math.max(0, total - stepTotals[minutes]);
@@ -130,15 +135,17 @@ final class ActivityLog {
 
         long time(int index) { return start + index * MINUTE; }
         long steps(int first, int last) { return stepTotals[last] - stepTotals[first]; }
+        long estimated(int first, int last) { return estimates[last] - estimates[first]; }
+        long measured(int first, int last) { return steps(first, last) - estimated(first, last); }
         long sleep(int first, int last) { return asleep[last] - asleep[first]; }
 
         List<Span> walks() {
             List<Span> result = new ArrayList<>();
             int i = 0;
             while (i < minutes) {
-                if (steps(i, i + 1) == 0) { i++; continue; }
+                if (measured(i, i + 1) == 0) { i++; continue; }
                 int first = i++;
-                while (i < minutes && steps(i, i + 1) != 0) i++;
+                while (i < minutes && measured(i, i + 1) != 0) i++;
                 result.add(new Span(time(first), time(i), false));
             }
             return result;

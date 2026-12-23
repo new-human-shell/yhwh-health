@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,7 +38,15 @@ final class WalkStore {
         boolean recorded() { return steps >= 0; }
     }
 
-    record Minute(long epochMinute, int steps) {}
+    /** Estimated steps are part of the count, never additional steps. */
+    record Minute(long epochMinute, int steps, int estimated) {
+        Minute(long epochMinute, int steps) { this(epochMinute, steps, 0); }
+
+        private static Minute better(Minute a, Minute b) {
+            if (a.steps != b.steps) return a.steps > b.steps ? a : b;
+            return a.estimated <= b.estimated ? a : b;
+        }
+    }
 
     final SharedPreferences preferences;
     private final LongFunction<SharedPreferences> minuteFiles;
@@ -128,29 +137,92 @@ final class WalkStore {
 
     List<Minute> minutes(LocalDate date) {
         long day = date.toEpochDay();
-        String prefix = minutePrefix(day);
-        List<Minute> minutes = new ArrayList<>();
+        List<Minute> minutes;
         synchronized (STEP_COUNTS) {
-            if (!preferences.contains(stepKey(day))) return minutes;
-            long active = preferences.getLong(ACTIVE_DAY, Long.MIN_VALUE) == day
-                    ? preferences.getLong(ACTIVE_MINUTE, Long.MIN_VALUE) : Long.MIN_VALUE;
-            for (Map.Entry<String, ?> entry : minuteFiles.apply(day).getAll().entrySet()) {
-                if (!entry.getKey().startsWith(prefix) || !(entry.getValue() instanceof Integer count)
-                        || count <= 0) continue;
-                try {
-                    long minute = Long.parseLong(entry.getKey().substring(prefix.length()));
-                    if (minute != active) minutes.add(new Minute(minute, count));
-                } catch (NumberFormatException ignored) {
-                    // Keep the remaining minutes readable.
-                }
-            }
-            if (active != Long.MIN_VALUE) minutes.add(new Minute(active, preferences.getInt(ACTIVE_STEPS, 0)));
+            if (!preferences.contains(stepKey(day))) return new ArrayList<>();
+            minutes = new ArrayList<>(readMinutes(day, minuteFiles.apply(day)).values());
         }
         minutes.sort(Comparator.comparingLong(Minute::epochMinute));
         return minutes;
     }
 
+    private long activeMinute(long day) {
+        return preferences.getLong(ACTIVE_DAY, Long.MIN_VALUE) == day
+                ? preferences.getLong(ACTIVE_MINUTE, Long.MIN_VALUE) : Long.MIN_VALUE;
+    }
+
+    // Called under STEP_COUNTS. The live counter replaces any archived snapshot
+    // of that minute, while the estimated portion remains in the archive.
+    private Map<Long, Minute> readMinutes(long day, SharedPreferences archive) {
+        String prefix = minutePrefix(day), estimates = estimatePrefix(day);
+        Map<String, ?> values = archive.getAll();
+        Map<Long, Minute> minutes = new HashMap<>();
+        long active = activeMinute(day);
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            if (!entry.getKey().startsWith(prefix) || !(entry.getValue() instanceof Integer count)
+                    || count <= 0) continue;
+            try {
+                long minute = Long.parseLong(entry.getKey().substring(prefix.length()));
+                if (minute != active) minutes.put(minute, sample(minute, count, values.get(estimates + minute)));
+            } catch (NumberFormatException ignored) {
+                // Keep the remaining minutes readable.
+            }
+        }
+        if (active != Long.MIN_VALUE) {
+            int count = preferences.getInt(ACTIVE_STEPS, 0);
+            if (count > 0) minutes.put(active, sample(active, count, values.get(estimates + active)));
+        }
+        return minutes;
+    }
+
+    private static Minute sample(long minute, int count, Object estimate) {
+        return new Minute(minute, count, estimate instanceof Integer n ? Math.max(0, Math.min(n, count)) : 0);
+    }
+
+    /** Call on a worker thread. Merge one date in a single archive edit, even on replay. */
+    int importDay(LocalDate date, int total, List<Minute> samples) {
+        if (total < 0) throw new IllegalArgumentException("Negative step total");
+        long day = date.toEpochDay();
+        String key = stepKey(day);
+        Map<Long, Minute> incoming = new HashMap<>();
+        for (Minute sample : samples) {
+            if (sample.steps < 0 || sample.estimated < 0 || sample.estimated > sample.steps
+                    || sample.epochMinute == Long.MIN_VALUE) throw new IllegalArgumentException("Invalid step minute");
+            if (sample.steps > 0) incoming.merge(sample.epochMinute, sample, Minute::better);
+        }
+        synchronized (STEP_COUNTS) {
+            int prior = preferences.getInt(key, 0);
+            SharedPreferences archive = minuteFiles.apply(day);
+            Map<Long, Minute> existing = readMinutes(day, archive);
+            long timed = 0;
+            for (Minute old : existing.values()) timed += old.steps;
+            long active = activeMinute(day);
+            SharedPreferences.Editor edit = archive.edit();
+            SharedPreferences.Editor summary = preferences.edit();
+            boolean changed = false;
+            for (Minute sample : incoming.values()) {
+                long minute = sample.epochMinute;
+                Minute old = existing.get(minute);
+                if (old != null && Minute.better(old, sample) == old) continue;
+                timed += sample.steps - (old == null ? 0 : old.steps);
+                edit.putInt(minutePrefix(day) + minute, sample.steps);
+                if (sample.estimated > 0) edit.putInt(estimatePrefix(day) + minute, sample.estimated);
+                else edit.remove(estimatePrefix(day) + minute);
+                if (minute == active) summary.putInt(ACTIVE_STEPS, sample.steps);
+                changed = true;
+            }
+            if (timed > Integer.MAX_VALUE) throw new IllegalArgumentException("Step total too large");
+            // Untimed steps may overlap the backup. Preserve each daily floor
+            // and sum only distinct minutes, never add whole-day totals.
+            int merged = Math.max(Math.max(prior, total), (int) timed);
+            if (changed) edit.apply();
+            if (changed || prior != merged || !preferences.contains(key)) summary.putInt(key, merged).apply();
+            return merged - prior;
+        }
+    }
+
     private static String minutePrefix(long day) { return "minute." + day + "."; }
+    private static String estimatePrefix(long day) { return "estimated." + day + "."; }
 
     private static String stepKey(long day) { return STEP_DAY_PREFIX + day; }
 

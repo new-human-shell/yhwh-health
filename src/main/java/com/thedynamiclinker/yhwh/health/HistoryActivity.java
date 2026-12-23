@@ -382,6 +382,11 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
         int goal = daily && mode == Mode.STEPS ? store.goal() : 0;
         legend.setText(mode == Mode.OVERLAY ? "Sleep above  ·  Walking below  ·  Gray = other / unknown"
             : goal > 0 ? "Dashed line  ·  " + number(goal) + " step goal" : "");
+        long estimated = 0;
+        for (ActivityLog.Detail d : details) estimated += d.estimated(0, d.minutes);
+        if (estimated > 0) {
+            legend.append((legend.length() > 0 ? "\n" : "") + "Amber  ·  " + number(estimated) + " steps with estimated times");
+        }
         legend.setVisibility(legend.length() == 0 ? View.GONE : View.VISIBLE);
         chart.getLayoutParams().height = dp(mode == Mode.OVERLAY ? scale == Scale.WEEK ? 290 : 135 : 194);
         chart.requestLayout();
@@ -404,7 +409,8 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
             }
             if (mismatch) info.append("Minute estimates exceed daily totals. Time zones or rounding may differ. ");
             if (unknown > 0) info.append(number(unknown)).append(" steps have no timing in this view. ");
-            info.append(external() ? "Health Connect may group steps into intervals. "
+            if (estimated > 0) info.append("Imported step times are approximate. They do not count as detected walks. ");
+            else info.append(external() ? "Health Connect may group steps into intervals. "
                 : "Steps are grouped by the minute the sensor reports for each batch. ");
         }
         if (mode != Mode.STEPS) {
@@ -413,7 +419,7 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
             info.append("Sleep is split at local midnight. ");
         }
         if (mode == Mode.OVERLAY) {
-            info.append("Walking marks minutes with steps. Empty time is unclassified.");
+            info.append("Green marks minutes with measured steps. Empty time is unclassified.");
             if (details.size() > 1) for (ActivityLog.Detail day : details)
                 if (day.minutes != 1440) { info.append(" A clock change affects this week. Tap a day for local times."); break; }
         }
@@ -523,7 +529,8 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
         }
         String title = (scale == Scale.WEEK ? fmt(d.date, "EEE  ") : "")
             + time(d.time(a)) + " – " + time(d.time(b));
-        selected.setText(title + "\n" + reading(window.steps(), window.sleep()));
+        selected.setText(title + "\n" + reading(window.steps(), window.sleep())
+            + (d.estimated(a, b) > 0 ? "  ·  estimated time" : ""));
         drill.setVisibility(d.date.isAfter(LocalDate.now()) || scale == Scale.DAY && b - a <= 1 ? View.GONE : View.VISIBLE);
         drill.setText(scale == Scale.WEEK ? "Open day  ›" : "See minutes  ›");
         drill.setOnClickListener(v -> {
@@ -588,7 +595,9 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
                 int a = i, b = Math.min(i + 60, day.minutes);
                 if (day.time(a) > System.currentTimeMillis()) break;
                 long count = day.steps(a, b);
-                row(time(day.time(a)), number(count) + " steps  ›", count > 0 ? INK : MUTED, () -> focusTime(a, b));
+                boolean approximate = day.estimated(a, b) > 0;
+                row(time(day.time(a)), number(count) + " steps" + (approximate ? " (est.)" : "") + "  ›",
+                    approximate ? HistoryChart.ESTIMATE : count > 0 ? INK : MUTED, () -> focusTime(a, b));
             }
         } else {
             List<ActivityLog.Span> spans = new ArrayList<>(day.sleep);
@@ -600,7 +609,7 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
                 int b = (int) Math.ceil((double) (span.until() - day.start) / ActivityLog.MINUTE);
                 row(time(span.from()) + " – " + time(span.until()), asleep
                     ? "Sleep  ·  " + duration(span.until() - span.from()) + (span.incomplete() ? " *" : "")
-                    : "Walk  ·  " + number(day.steps(a, b)) + " steps", asleep ? HistoryChart.SLEEP : HistoryChart.WALK,
+                    : "Walk  ·  " + number(day.measured(a, b)) + " steps", asleep ? HistoryChart.SLEEP : HistoryChart.WALK,
                     () -> focusTime(a, b));
             }
             if (spans.isEmpty()) text(rows, "No timed records for this day.", 14, MUTED);

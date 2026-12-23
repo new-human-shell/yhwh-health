@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_action">Import / export</string>
+    <string name="backup_description">Export a JSON backup or preview a file before importing. The file contains private health records in plain text. Choose a private location.</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_confirm">Import these records?</string>
+    <string name="backup_imported">Import complete</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_reading">Checking backup…</string>
+    <string name="backup_writing">Saving backup…</string>
+    <string name="backup_applying">Importing records…</string>
+    <string name="backup_error">Backup unavailable</string>
+    <string name="backup_no_picker">Android couldn’t open the file picker.</string>
+    <string name="backup_unavailable">Choose a file or location in the Android file picker.</string>
+    <string name="backup_read_failed">Couldn’t read this backup. Choose a valid YHWH Health JSON file.</string>
+    <string name="backup_write_failed">Couldn’t finish saving the backup. Choose another location and try again.</string>
+    <string name="backup_apply_failed">Couldn’t finish importing. Check your history before trying again.</string>
+</resources>

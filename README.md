@@ -43,6 +43,22 @@ History only. It never adds them to the phone total or generates alerts.
 Connected readings stay in memory. Local step minutes and sleep stay on
 the phone.
 
+## Import and export
+
+Choose **Walk → Import / export** to back up local steps and sleep to a
+private JSON file, or inspect and merge one. Repeating an import keeps the
+larger count in each overlapping minute and preserves each daily total as a
+minimum. Sleep sessions are keyed by their end time. Restoring one does not
+enable tracking. Backups omit Diet, permissions, settings, and Health Connect.
+
+The format is `yhwh-health/1`. Each entry in `steps` has a local ISO `date`,
+a `total` and a `minutes` array of triples containing Unix minutes, step
+count and how many of those steps have estimated times. An empty minutes
+array is valid for older daily totals. Each item in `sleep` has ISO 8601
+`start` and `end` timestamps with UTC offsets and an `incomplete` flag.
+Amber marks reconstructed times. These never create walking alerts or
+detected walk intervals.
+
 ## Installation
 
 The managed YHWH Health 2 APK has a separate package and signing identity

@@ -189,6 +189,18 @@
             android:textColor="@color/accent"
             android:visibility="gone" />
 
+        <Button
+            android:id="@+id/walk_backup"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:minHeight="48dp"
+            android:text="@string/backup_action"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="14sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

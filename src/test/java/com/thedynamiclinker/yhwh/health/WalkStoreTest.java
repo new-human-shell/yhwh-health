@@ -58,6 +58,70 @@ public class WalkStoreTest {
         assertEquals(30, summaryOnly.recentDays(day, 1).get(0).steps());
     }
 
+    @Test public void importsPerMinuteMaximaPreservingLiveCountsAndEstimateFlagsAcrossRestarts() {
+        LocalDate day = LocalDate.of(2025, 5, 7);
+        long t = timestamp(day), m = t / 60_000;
+        SharedPreferences summary = MemoryPreferences.create(new HashMap<>());
+        SharedPreferences archive = MemoryPreferences.create(new HashMap<>());
+        WalkStore store = new WalkStore(summary, ignored -> archive);
+        store.addSteps(9, t);
+        store.addSteps(4, t + 60_000);
+        List<WalkStore.Minute> backup = List.of(new WalkStore.Minute(m, 6, 6),
+                new WalkStore.Minute(m + 1, 8, 8), new WalkStore.Minute(m + 2, 5, 5),
+                new WalkStore.Minute(m + 2, 5), new WalkStore.Minute(m + 2, 3));
+        assertEquals(9, store.importDay(day, 19, backup));
+        assertEquals(0, store.importDay(day, 19, backup));
+        assertEquals(List.of(new WalkStore.Minute(m, 9), new WalkStore.Minute(m + 1, 8, 8),
+                new WalkStore.Minute(m + 2, 5)), store.minutes(day));
+
+        WalkStore reopened = new WalkStore(summary, ignored -> archive);
+        reopened.addSteps(3, t + 60_000);
+        reopened.addSteps(1, t + 120_000);
+        reopened.addSteps(2, t + 60_000);
+        assertEquals(0, reopened.importDay(day, 19, backup));
+        assertEquals(List.of(new WalkStore.Day(day, 28)), reopened.stepHistory());
+        assertEquals(List.of(new WalkStore.Minute(m, 9), new WalkStore.Minute(m + 1, 13, 8),
+                new WalkStore.Minute(m + 2, 6)), reopened.minutes(day));
+        assertEquals(0, reopened.importDay(day, 13, List.of(new WalkStore.Minute(m + 1, 13))));
+        assertEquals(new WalkStore.Minute(m + 1, 13), reopened.minutes(day).get(1));
+        reopened.addSteps(4, t);
+        assertEquals(new WalkStore.Minute(m + 1, 13), reopened.minutes(day).get(1));
+    }
+
+    @Test public void importPreservesUntimedFloorsAndDoesNotDisturbAnotherDaysActiveMinute() {
+        LocalDate day = LocalDate.of(2025, 5, 7), later = day.plusDays(1);
+        long m = timestamp(day) / 60_000;
+        Map<String, Object> legacy = new HashMap<>();
+        legacy.put("steps.on." + day.toEpochDay(), 100);
+        WalkStore store = new WalkStore(MemoryPreferences.create(legacy));
+        store.addSteps(7, timestamp(later));
+        assertEquals(0, store.importDay(day, 90, List.of(new WalkStore.Minute(m, 75, 60))));
+        assertEquals(15, store.importDay(day, 115, List.of()));
+        assertEquals(5, store.importDay(day, 45, List.of(new WalkStore.Minute(m + 1, 45))));
+        assertEquals(0, store.importDay(day, 115, List.of(new WalkStore.Minute(m, 75, 75))));
+        store.addSteps(4, timestamp(later));
+        assertEquals(List.of(new WalkStore.Day(later, 11), new WalkStore.Day(day, 120)), store.stepHistory());
+        assertEquals(List.of(new WalkStore.Minute(m, 75, 60), new WalkStore.Minute(m + 1, 45)), store.minutes(day));
+        assertEquals(List.of(new WalkStore.Minute(timestamp(later) / 60_000, 11)), store.minutes(later));
+    }
+
+    @Test public void invalidAndOverflowingImportsLeaveExistingCountsUntouched() {
+        LocalDate day = LocalDate.of(2025, 5, 7);
+        long m = timestamp(day) / 60_000;
+        WalkStore store = new WalkStore(MemoryPreferences.create(new HashMap<>()));
+        store.addSteps(10, timestamp(day));
+        for (WalkStore.Minute bad : List.of(new WalkStore.Minute(m + 1, 7, 8),
+                new WalkStore.Minute(m + 1, Integer.MAX_VALUE))) {
+            try {
+                store.importDay(day, 20, List.of(new WalkStore.Minute(m, 20), bad));
+                throw new AssertionError("Expected invalid data to be rejected");
+            } catch (IllegalArgumentException expected) {
+                assertEquals(List.of(new WalkStore.Minute(m, 10)), store.minutes(day));
+                assertEquals(List.of(new WalkStore.Day(day, 10)), store.stepHistory());
+            }
+        }
+    }
+
     @Test public void preservesBothOccurrencesOfTheRepeatedHourAndTheRecordingDateAfterTravel() {
         TimeZone original = TimeZone.getDefault();
         try {
