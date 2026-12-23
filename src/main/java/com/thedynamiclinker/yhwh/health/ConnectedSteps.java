@@ -17,6 +17,9 @@ import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.TimeRangeFilter;
 import android.health.connect.datatypes.DataOrigin;
 import android.os.OutcomeReceiver;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.ext.SdkExtensions;
 import android.widget.Toast;
 import java.time.Duration;
 import java.time.Instant;
@@ -60,6 +63,21 @@ final class ConnectedSteps {
     }
 
     boolean active() { return active; }
+
+    void save(Bundle state) {
+        state.putBoolean("connectedSteps", active);
+        state.putString("stepOrigin", origin);
+    }
+
+    void restore(Bundle state) {
+        active = manager != null && state.getBoolean("connectedSteps") && granted(STEPS);
+        if (active) origin = state.getString("stepOrigin");
+    }
+
+    private static boolean canShowOrigins() {
+        return Build.VERSION.SDK_INT >= 35 || SdkExtensions.getExtensionVersion(34) >= 10;
+    }
+
     String label() { return !active ? "This phone" : origin == null ? "Health Connect" : appName(origin); }
     List<WalkStore.Day> days() { return Collections.unmodifiableList(days); }
 
@@ -217,7 +235,9 @@ final class ConnectedSteps {
             for (var row : rows) {
                 Long count = row.get(STEPS_COUNT_TOTAL);
                 if (count == null || count < 0 || count > Integer.MAX_VALUE) continue;
-                for (DataOrigin source : row.getDataOrigins(STEPS_COUNT_TOTAL)) origins.add(source.getPackageName());
+                if (canShowOrigins()) {
+                    for (DataOrigin source : row.getDataOrigins(STEPS_COUNT_TOTAL)) origins.add(source.getPackageName());
+                }
                 days.add(new WalkStore.Day(row.getStartTime().toLocalDate(), count.intValue()));
             }
             done.run();
@@ -274,7 +294,9 @@ final class ConnectedSteps {
             for (var row : rows) {
                 Long count = row.get(STEPS_COUNT_TOTAL);
                 if (count == null || count <= 0 || count > Integer.MAX_VALUE) continue;
-                for (DataOrigin source : row.getDataOrigins(STEPS_COUNT_TOTAL)) origins.add(source.getPackageName());
+                if (canShowOrigins()) {
+                    for (DataOrigin source : row.getDataOrigins(STEPS_COUNT_TOTAL)) origins.add(source.getPackageName());
+                }
                 samples.add(new WalkStore.Minute(Math.floorDiv(row.getStartTime().getEpochSecond(), 60L),
                         count.intValue()));
             }
@@ -298,7 +320,10 @@ final class ConnectedSteps {
         int request = generation;
         return new OutcomeReceiver<>() {
             @Override public void onResult(T value) {
-                if (visible && request == generation) result.accept(value);
+                if (visible && request == generation) {
+                    try { result.accept(value); }
+                    catch (RuntimeException unavailable) { failed(); }
+                }
             }
             @Override public void onError(HealthConnectException exception) {
                 if (visible && request == generation) failed();

@@ -184,10 +184,11 @@ final class HistoryChart extends View {
         endX = getWidth() - dp(6);
         top = dp(26);
         bottom = getHeight() - dp(27);
+        if (endX <= startX || bottom <= top) return;
         paint.setTextSize(dp(11));
         if (overlay) drawOverlay(c); else drawBars(c);
         int stride = bin();
-        while (x(stride) - x(0) < dp(48)) stride += bin();
+        while (stride < size && x(stride) - x(0) < dp(48)) stride += bin();
         int first = (int) Math.ceil(left / stride) * stride;
         float previous = -1;
         for (int i = first; i < left + extent && i < size; i += stride) {
@@ -221,11 +222,11 @@ final class HistoryChart extends View {
 
     private void drawBars(Canvas c) {
         int step = bin(), first = (int) left / step * step;
-        long peak = Math.max(1, goal);
+        long peak = goal;
         for (int i = first; i < left + extent && i < size; i += step) peak = Math.max(peak, value(i, step));
         float h = bottom - top;
         paint.setColor(MUTED);
-        c.drawText(sleep ? HistoryActivity.duration(peak == 1 ? 0 : peak) : HistoryActivity.number(peak) + " steps",
+        c.drawText(peak == 0 ? "No timed data" : sleep ? HistoryActivity.duration(peak) : HistoryActivity.number(peak) + " steps",
             startX, top - dp(8), paint);
         paint.setColor(GRID);
         for (int i = 0; i <= 2; i++) c.drawLine(startX, top + h * i / 2, endX, top + h * i / 2, paint);
@@ -267,20 +268,28 @@ final class HistoryChart extends View {
             paint.setColor(0xff382e43);
             c.drawRoundRect(startX, y + dp(3), endX, y + height - dp(3), dp(6), dp(6), paint);
             float mid = y + height / 2;
+            boolean week = days.size() > 1;
             for (ActivityLog.Span span : day.sleep) {
                 paint.setColor(SLEEP);
                 paint.setAlpha(span.incomplete() ? 150 : 255);
-                float a = x((span.from() - day.start) * (float) size / (day.end - day.start));
-                float b = x((span.until() - day.start) * (float) size / (day.end - day.start));
-                c.drawRect(a, y + dp(3), Math.max(a + 1, b), mid - dp(1), paint);
+                int first = (int) ((span.from() - day.start) / ActivityLog.MINUTE);
+                int last = (int) ((span.until() - 1 - day.start) / ActivityLog.MINUTE);
+                // Split at clock changes instead of stretching the entire day.
+                for (int m = first; m <= last; ) {
+                    int k = m + 1;
+                    while (k <= last && (!week || day.wallMinute(k) == day.wallMinute(k - 1) + 1)) k++;
+                    float a = x(week ? day.wallMinute(m) : m);
+                    float b = x(week ? day.wallMinute(k - 1) + 1 : k);
+                    c.drawRect(a, y + dp(3), Math.max(a + 1, b), mid - dp(1), paint);
+                    m = k;
+                }
             }
             paint.setColor(WALK);
-            int begin = (int) (left * day.minutes / size);
-            for (int m = begin; m < day.minutes && m <= (left + extent) * day.minutes / size; m++) {
+            for (int m = 0; m < day.minutes; m++) {
                 if (day.steps(m, m + 1) == 0) continue;
-                float l = x((float) m * size / day.minutes);
-                c.drawRect(l, mid + dp(1), Math.max(l + dp(1), x((float) (m + 1) * size / day.minutes)),
-                    y + height - dp(3), paint);
+                int position = week ? day.wallMinute(m) : m;
+                float l = x(position);
+                c.drawRect(l, mid + dp(1), Math.max(l + dp(1), x(position + 1)), y + height - dp(3), paint);
             }
             if (i == row && selected >= 0) {
                 paint.setColor(INK);

@@ -11,6 +11,9 @@
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.stepdetector" android:required="false" />
 
+    <queries>
+        <package android:name="com.thedynamiclinker.yhwh.health" />
+    </queries>
     <application
         android:allowBackup="false"
         android:icon="@mipmap/get_up"

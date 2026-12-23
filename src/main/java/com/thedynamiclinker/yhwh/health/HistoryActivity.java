@@ -56,7 +56,13 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
         if (visible) render(false);
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> {
-        if (key == null || key.startsWith("steps.on.")) schedule();
+        if (mode == Mode.SLEEP || external()) return;
+        if (key == null) { schedule(); return; }
+        if (!key.startsWith("steps.on.")) return;
+        try {
+            long day = Long.parseLong(key.substring("steps.on.".length()));
+            if (scale == Scale.ALL || day >= start.toEpochDay() && day < end.toEpochDay()) schedule();
+        } catch (NumberFormatException ignored) {}
     };
     private final Runnable reload = this::schedule;
 
@@ -77,6 +83,7 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
         store = new WalkStore(this);
         tracker = SleepTracking.get(this);
         if (Build.VERSION.SDK_INT >= 34) connected = new ConnectedSteps(this, this::schedule);
+        if (connected != null && state != null) connected.restore(state);
         Bundle options = state == null ? getIntent().getExtras() : state;
         if (options == null) options = new Bundle();
         mode = Mode.valueOf(options.getString("mode", "STEPS"));
@@ -93,6 +100,7 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (connected != null) connected.save(state);
         state.putString("mode", mode.name());
         state.putString("scale", scale.name());
         state.putLong("date", anchor.toEpochDay());
@@ -125,7 +133,7 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
     private void schedule() {
         if (visible && !queued) {
             queued = true;
-            scroll.postDelayed(changed, 500);
+            scroll.postDelayed(changed, external() ? 180 : 1800);
         }
     }
 
@@ -383,13 +391,18 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
         if (chart.selection() < 0) selected.setText("Tap a bar or time. Pinch to zoom, drag to scroll.");
         else chart.restore(chart.left(), chart.extent(), chart.selectedRow(), chart.selection());
         source.setVisibility(connected == null || mode == Mode.SLEEP ? View.GONE : View.VISIBLE);
-        if (connected != null) source.setText("Steps from " + connected.label() + "  ›");
+        if (connected != null) source.setText("Source  ·  " + connected.label() + "  ›");
         StringBuilder info = new StringBuilder();
         if (connected != null && mode != Mode.SLEEP && !connected.status().isEmpty())
             info.append(connected.status()).append("\n");
         if (mode != Mode.SLEEP && !details.isEmpty()) {
             long unknown = 0;
             for (ActivityLog.Detail day : details) unknown += day.untimed;
+            boolean mismatch = false;
+            for (ActivityLog.Detail day : details) {
+                if (day.steps(0, day.minutes) > log.total(day.date, day.date.plusDays(1)).steps()) mismatch = true;
+            }
+            if (mismatch) info.append("Minute estimates exceed daily totals. Time zones or rounding may differ. ");
             if (unknown > 0) info.append(number(unknown)).append(" steps have no timing in this view. ");
             info.append(external() ? "Health Connect may group steps into intervals. "
                 : "Steps are grouped by the minute the sensor reports for each batch. ");
@@ -499,11 +512,18 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
             return;
         }
         ActivityLog.Detail d = details.get(row);
-        int a = details.size() == 1 ? first : (int) Math.round(first * d.minutes / 1440.0);
-        int b = details.size() == 1 ? last : (int) Math.round(last * d.minutes / 1440.0);
+        var window = details.size() == 1
+            ? new ActivityLog.Detail.Window(first, last, d.steps(first, last), d.sleep(first, last))
+            : d.clockWindow(first, last);
+        int a = window.first(), b = window.last();
+        if (a < 0) {
+            selected.setText("Clocks skipped this interval.");
+            drill.setVisibility(View.GONE);
+            return;
+        }
         String title = (scale == Scale.WEEK ? fmt(d.date, "EEE  ") : "")
             + time(d.time(a)) + " – " + time(d.time(b));
-        selected.setText(title + "\n" + reading(d.steps(a, b), d.sleep(a, b)));
+        selected.setText(title + "\n" + reading(window.steps(), window.sleep()));
         drill.setVisibility(d.date.isAfter(LocalDate.now()) || scale == Scale.DAY && b - a <= 1 ? View.GONE : View.VISIBLE);
         drill.setText(scale == Scale.WEEK ? "Open day  ›" : "See minutes  ›");
         drill.setOnClickListener(v -> {
@@ -588,7 +608,8 @@ public final class HistoryActivity extends Activity implements HistoryChart.List
     }
 
     private void share() {
-        String value = "YHWH Health  ·  " + date.getText() + "\n" + headline.getText() + "\n" + sub.getText()
+        String value = "YHWH Health  ·  " + date.getText()
+            + (external() && mode != Mode.SLEEP ? "\nSource · " + connected.label() : "") + "\n" + headline.getText() + "\n" + sub.getText()
             + (chart.selection() >= 0 ? "\n" + selected.getText() : "");
         startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, value), "Share summary"));

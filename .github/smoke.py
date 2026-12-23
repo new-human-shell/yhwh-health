@@ -5,7 +5,7 @@ pkg = "com.thedynamiclinker.yhwh.health.mobile"
 def shell(*args):
     return sp.check_output(["adb","shell",*map(str,args)],text=True)
 def screen(name):
-    time.sleep(.7)
+    time.sleep(2)
     with (out/(name+".png")).open("wb") as f:
         sp.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
     dump=shell("uiautomator","dump","/sdcard/view.xml")
@@ -24,8 +24,13 @@ def tap(nodes, text):
     raise ValueError(text)
 try:
     print(shell("am","start","-W","-n",pkg+"/com.thedynamiclinker.yhwh.health.MainActivity"))
+    time.sleep(4)
     tap(screen("home"),"open_step_history")
-    tap(screen("week"),"Day")
+    nodes = screen("week")
+    if not any(n.get("text") == "Day" for n in nodes):
+        if any(n.get("text")=="View step history" for n in nodes): tap(nodes, "open_step_history")
+        nodes=screen("weekretry")
+    tap(nodes,"Day")
     tap(screen("day"),"+")
     tap(screen("zoom"),"Sleep")
     tap(screen("sleep"),"Overlay")
@@ -38,4 +43,4 @@ try:
     tap(screen("sleep-home"),"sleep_chart")
     screen("sleep-week")
 finally:
-    print(shell("logcat","-d","-s","AndroidRuntime:E")[-3500:])
+    print(shell("logcat","-d","-s","AndroidRuntime:E","ActivityTaskManager:I")[-3700:])

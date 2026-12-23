@@ -32,10 +32,15 @@ public class ActivityLogTest {
         assertEquals(1500, day.minutes);
         assertEquals(17, day.steps(60, 120));
         assertEquals(7, day.steps(120, 180));
+        assertEquals(24, day.clockWindow(60, 120).steps());
+        assertEquals(60, day.wallMinute(120));
         assertEquals(76, day.untimed);
         assertEquals(2, day.walks().size());
         assertEquals(1, log.total(DATE, DATE.plusDays(1)).goals());
-        assertEquals(1380, log.detail(LocalDate.of(2026, 3, 8), List.of()).minutes);
+        ActivityLog.Detail spring = log.detail(LocalDate.of(2026, 3, 8), List.of());
+        assertEquals(1380, spring.minutes);
+        assertEquals(-1, spring.clockWindow(120, 180).first());
+        assertEquals(180, spring.wallMinute(120));
     }
 
     @Test public void minuteBoundaryAndSubminuteSleepAreExact() {

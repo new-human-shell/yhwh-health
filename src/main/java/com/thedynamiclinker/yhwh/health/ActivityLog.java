@@ -73,7 +73,7 @@ final class ActivityLog {
     }
 
     Detail detail(LocalDate date, List<WalkStore.Minute> readings) {
-        return new Detail(date, midnight(date), midnight(date.plusDays(1)), steps.getOrDefault(date, 0),
+        return new Detail(zone, date, midnight(date), midnight(date.plusDays(1)), steps.getOrDefault(date, 0),
             readings, nights.getOrDefault(date, java.util.Collections.emptyList()));
     }
 
@@ -85,12 +85,15 @@ final class ActivityLog {
         final int minutes;
         private final long[] stepTotals, asleep;
 
-        Detail(LocalDate date, long start, long end, int total, List<WalkStore.Minute> readings, List<Span> sleep) {
+        // Week rows share wall-clock ticks. Day charts instead use elapsed time.
+        private final int[] wall;
+        Detail(ZoneId zone, LocalDate date, long start, long end, int total, List<WalkStore.Minute> readings, List<Span> sleep) {
             this.date = date;
             this.start = start;
             this.end = end;
             this.sleep = sleep;
             minutes = (int) ((end - start) / MINUTE);
+            wall = minutes == 1440 ? null : new int[minutes];
             stepTotals = new long[minutes + 1];
             asleep = new long[minutes + 1];
             for (WalkStore.Minute sample : readings) {
@@ -99,6 +102,7 @@ final class ActivityLog {
             }
             for (int i = 0; i < minutes; i++) {
                 long left = time(i), right = time(i + 1);
+                if (wall != null) wall[i] = Instant.ofEpochMilli(left).atZone(zone).toLocalTime().toSecondOfDay() / 60;
                 for (Span span : sleep) {
                     asleep[i + 1] += Math.max(0, Math.min(span.until(), right) - Math.max(span.from(), left));
                 }
@@ -106,6 +110,22 @@ final class ActivityLog {
                 asleep[i + 1] += asleep[i];
             }
             untimed = Math.max(0, total - stepTotals[minutes]);
+        }
+
+        int wallMinute(int index) { return wall == null ? index : wall[index]; }
+        record Window(int first, int last, long steps, long sleep) {}
+        Window clockWindow(int from, int until) {
+            if (wall == null) return new Window(from, until, steps(from, until), sleep(from, until));
+            int first = -1, last = -1;
+            long count = 0, asleep = 0;
+            for (int i = 0; i < minutes; i++) {
+                if (wall[i] < from || wall[i] >= until) continue;
+                if (first < 0) first = i;
+                last = i + 1;
+                count += steps(i, i + 1);
+                asleep += sleep(i, i + 1);
+            }
+            return new Window(first, last, count, asleep);
         }
 
         long time(int index) { return start + index * MINUTE; }
