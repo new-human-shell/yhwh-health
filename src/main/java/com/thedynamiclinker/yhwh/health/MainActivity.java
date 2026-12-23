@@ -54,6 +54,8 @@ public final class MainActivity extends Activity {
     private DietPanel diet;
     private SleepPanel sleep;
     private Tab selectedTab;
+    private static final int WORKSHOP = 317;
+    private HealthWorkshop workshop;
     private WalkStore store;
     private boolean supportsSteps;
     private TextView today;
@@ -81,7 +83,10 @@ public final class MainActivity extends Activity {
         findViewById(R.id.walk_tab).setOnClickListener(view -> showTab(Tab.WALK));
         findViewById(R.id.diet_tab).setOnClickListener(view -> showTab(Tab.DIET));
         findViewById(R.id.sleep_tab).setOnClickListener(view -> showTab(Tab.SLEEP));
-        showTab(state == null ? Tab.WALK : Tab.valueOf(state.getString(SELECTED_TAB, Tab.WALK.name())));
+        workshop = new HealthWorkshop(this);
+        findViewById(R.id.health_agent).setOnClickListener(v -> openWorkshop(false));
+        findViewById(R.id.health_tools).setOnClickListener(v -> openWorkshop(true));
+        showTab(state == null ? Tab.valueOf(workshop.initialTab()) : Tab.valueOf(state.getString(SELECTED_TAB, Tab.WALK.name())));
 
         today = findViewById(R.id.walk_today_title);
         distance = findViewById(R.id.distance);
@@ -118,6 +123,11 @@ public final class MainActivity extends Activity {
         tracking.setOnClickListener(view -> toggleTracking());
         notifications.setOnClickListener(view -> openNotificationSettings());
         if (state == null) explainPreviousVersion();
+    }
+
+    private void openWorkshop(boolean tools) {
+        startActivityForResult(new Intent(this, app.optagent.AgentActivity.class)
+                .putExtra("toolsOnly", tools), WORKSHOP);
     }
 
     private void explainPreviousVersion() {
@@ -157,6 +167,7 @@ public final class MainActivity extends Activity {
         tab.setSelected(selected);
         tab.setTextColor(getColor(selected ? R.color.background : R.color.muted));
         tab.setBackgroundResource(selected ? R.drawable.start_button : android.R.drawable.list_selector_background);
+        workshop.tintTab(tab, selected);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -180,6 +191,19 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == WORKSHOP) {
+            if (result == RESULT_OK && data != null) {
+                String screen = data.getStringExtra("healthScreen");
+                if (HealthWorkshop.destination(screen)) {
+                    switch (screen) {
+                        case "history" -> HistoryActivity.open(this, LocalDate.now(), false);
+                        case "settings" -> settings();
+                        default -> showTab(Tab.valueOf(screen));
+                    }
+                }
+            }
+            return;
+        }
         backups.result(request, result, data);
     }
 
@@ -190,13 +214,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        workshop.refresh();
+        showTab(selectedTab);
         backups.attach(this, () -> {
             diet.refresh();
             sleep.refresh();
             render();
         });
-        if (selectedTab == Tab.DIET) diet.refresh();
-        sleep.refresh();
+        if (selectedTab != Tab.SLEEP) sleep.refresh();
         if (supportsSteps && !store.paused() && TrackingService.motionAllowed(this)
                 && (store.enabled() || Build.VERSION.SDK_INT >= 29)) {
             beginTracking();

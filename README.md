@@ -1,5 +1,40 @@
 # YHWH Health
 
+### Agent workshop · 2.1.0
+
+From Walk, choose **Connect agent** to preview a local example or use ChatGPT.
+**My tools** opens your saved cards directly. Tap **Done** to return to Walk.
+For example, ask “Put my history above today’s steps, make the accents teal,
+and call the connected button My agent with a smaller Talk to ChatGPT subtitle.”
+Or ask for a seven-day walking dashboard, a personal checklist or an interactive
+scorekeeper. Review the preview, then tap **Add to YHWH Health**. Under
+**My snippets**, edit, disable, reorder or remove an item. **Undo** swaps in
+the previous saved set. A default tab change takes effect on a fresh launch.
+
+Connecting is optional. Sign in through your browser on an eligible plan, then
+return to the app. The app sends your explicit request, capability descriptions
+and any definition you ask to revise to OpenAI. Keep personal readings out of
+that text. Plan limits apply. The workshop links to ChatGPT usage settings.
+You choose whether to enable paid credits in ChatGPT and whether to retry.
+
+The local tool renderer can use today’s phone count, daily goal, estimated
+distance, seven-day totals and latest completed sleep duration. These values,
+personal notes, lists and activity records stay on the device. The workshop
+does not read Health Connect. Navigation buttons can open a page or the settings
+editor. Definitions cannot turn on sensors, request permissions, change records,
+send messages, or execute arbitrary JavaScript. New mini-programs run in the
+bundled interpreter. The Android app retains control of every native action.
+
+**Export all** creates a separate unencrypted, private JSON file containing
+definitions and local tool state, which may include your entries and calculated
+values. Keep it private. On another device use **Import** and review before
+replacing your existing tools. This is independent of the Walk backup, and
+ChatGPT sign-in must be completed separately.
+
+With playwright-core installed and CHROME_PATH set, run
+`node tests/workshop.cjs` for simulated account, dashboard, privacy, recovery
+and persistence checks.
+
 **Walk** shows the local phone count, goal and estimated distance. Tap today or
 any of the seven bars for hourly history. Tap **View step history** for daily
 totals. Use the date picker, swipe between periods, or switch between day,

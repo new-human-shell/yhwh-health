@@ -1,0 +1,17 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #182e32; background: #fcfaf4; font: 16px/1.45 system-ui, sans-serif }
+button, input, textarea, select { font: inherit }
+button { cursor: pointer }
+#agent-home { max-width: 40rem; margin: auto; padding: 18px 18px 32px }
+#agent-home > header { display: flex; align-items: center; justify-content: space-between; color: #215c52; font-weight: 700 }
+#agent-home > h1 { margin: 20px 0; font-size: 1.8rem; line-height: 1.15 }
+#agent-connect, #agent-done { min-height: 46px; border-radius: 12px; padding: 10px 18px; font-weight: 700 }
+#agent-connect { width: 100%; background: #174c48; color: #fff; border: 0; margin-top: 18px }
+#agent-done { border: 1px solid #bccec5; color: #174c48; background: #fffefa }
+body{background:#100d15;color:#f7f1fb}
+#agent-home>header{color:#dfc7f8}
+#health-help{color:#c0b3ca}
+#health-status:not(:empty){color:#b8efd7;margin-bottom:16px}
+#agent-connect,#agent-done{color:#100d15;background:#dfc7f8;border:none}
+#ws-dialog,.ws-card{--ws-accent:#604477;--ws-tint:#f0e9f6;--ws-fg:#21192d;--ws-sub:#655873;--ws-edge:#d0c7d9}
+.health-control{padding:10px 14px;text-align:center;overflow-wrap:anywhere}

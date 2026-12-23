@@ -31,6 +31,7 @@
                 android:accessibilityHeading="true"
                 android:fontFamily="sans-serif-medium"
                 android:letterSpacing="-0.035"
+                android:id="@+id/health_title"
                 android:text="@string/app_name"
                 android:textColor="@color/text"
                 android:textSize="22sp" />
@@ -48,6 +49,37 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/message_panel"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <Button
+                android:id="@+id/health_agent"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="3"
+                android:minHeight="48dp"
+                android:text="@string/health_agent"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/health_tools"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="2"
+                android:minHeight="48dp"
+                android:text="@string/health_tools"
+                android:textColor="@color/accent"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
         <FrameLayout
             android:id="@+id/walk_panel"
             android:layout_width="match_parent"
@@ -61,6 +93,7 @@
                 android:importantForAccessibility="no"
                 android:maxHeight="168dp"
                 android:scaleType="centerCrop"
+                android:id="@+id/health_photo"
                 android:src="@drawable/night_walk"
                 android:tint="#65100D15"
                 android:tintMode="src_atop" />
@@ -206,6 +239,7 @@
             android:layout_height="wrap_content"
             android:background="@drawable/message_panel"
             android:orientation="horizontal"
+            android:id="@+id/health_quote"
             android:padding="14dp">
 
             <ImageView
