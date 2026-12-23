@@ -130,19 +130,12 @@ public final class MainActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this)
-            .setTitle("Keep your earlier records")
-            .setMessage("YHWH Health 2 installs alongside the original app. Its saved steps and sleep stay "
-                + "in that app. Leave it installed to keep them. You can silence its repeating alerts "
-                + "in Android settings without deleting anything.")
-            .setPositiveButton("Old app notifications", (dialog, which) -> {
-                Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, previous);
-                try { startActivity(settings); }
-                catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
-                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", previous, null)));
-                }
-            })
+            .setTitle("Older copy installed")
+            .setMessage("Android still has the original copy of YHWH Health. You can silence or uninstall "
+                + "that copy in its app settings. Uninstalling erases the older copy’s private records.")
+            .setPositiveButton("Old app settings", (dialog, which) ->
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", previous, null))))
             .setNegativeButton("Dismiss", null)
             .setOnDismissListener(dialog -> store.preferences.edit().putBoolean(seen, true).apply())
             .show();

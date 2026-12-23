@@ -61,10 +61,10 @@ detected walk intervals.
 
 ## Installation
 
-The managed YHWH Health 2 APK has a separate package and signing identity
+The managed YHWH Health APK has a separate package and signing identity
 from the original locally signed debug app. It installs alongside version
 1.x. Keep that app installed if you need its private history. The new app
-offers a shortcut to silence the older app’s notifications. To update a
+offers a shortcut to manage the older app in Android settings. To update a
 local development installation in place, build without `-PmanagedApk` using
 its original debug signing key. This retains the previous daily totals and
 saved sleep sessions. The managed build uses `-PmanagedApk assembleRelease`

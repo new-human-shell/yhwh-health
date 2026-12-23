@@ -17,7 +17,7 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/get_up"
-        android:label="@string/launcher_name"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/HealthTheme">
         <activity android:name=".MainActivity" android:exported="true">

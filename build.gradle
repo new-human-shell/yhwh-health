@@ -25,11 +25,10 @@ android {
         // Keep the local signing path for existing installations.
         def managed = providers.gradleProperty('managedApk').isPresent()
         applicationId managed ? 'com.thedynamiclinker.yhwh.health.mobile' : 'com.thedynamiclinker.yhwh.health'
-        resValue 'string', 'launcher_name', managed ? 'YHWH Health 2' : 'YHWH Health'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '2.0.0'
+        versionCode 9
+        versionName '2.0.1'
         buildConfigField 'String', 'LAND_PROMISE', JsonOutput.toJson(words.footer)
     }
 
