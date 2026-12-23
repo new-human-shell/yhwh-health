@@ -1,0 +1,36 @@
+name: Attach verified Health APK
+on:
+  push:
+    branches: [release/health-2]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'new-human-shell/yhwh-health' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: new-human-shell/yhwh-health
+      COMMIT: '3393bde434b5fef59307a3660b4f068fc85b0ada'
+      DIGEST: '66d82862c5ce9165d8fed42061883bacb586fd6646bdc5dff884a43525d1258b'
+      SIGNER: '84d701e4a2c03b2dce1496a2733ba51f662e91d8601574cc72e4a9b8e1461467'
+      VERSION: '2.0.0'
+      CODE: '8'
+    steps:
+      - name: Verify package, certificate and SHA-256 before creating the GitHub release
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$COMMIT" --jq .sha | grep -Fx "$COMMIT"
+          file=yhwh-health-2.apk
+          curl -fsSL --retry 3 "https://thedynamiclinker.com/yhwh/android/$file" -o "$file"
+          echo "$DIGEST  $file" | sha256sum -c -
+          tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$tools" verify --print-certs "$file" > signer
+          grep -Fi "certificate SHA-256 digest: $SIGNER" signer
+          "$(dirname "$tools")/aapt2" dump badging "$file" > info
+          grep -F "package: name='com.thedynamiclinker.yhwh.health.mobile' versionCode='$CODE' versionName='$VERSION'" info
+          gh release create "v$VERSION" "$file" --target "$COMMIT" --title "YHWH Health $VERSION" \
+            --notes "Walk start and finish alerts, minute-level step history, zoomable sleep and day/week overlays. This installs alongside the original local debug build. Keep the old app to retain its private history and silence its notifications separately. SHA-256 $DIGEST"
+          gh release download "v$VERSION" --pattern "$file" --dir verify
+          echo "$DIGEST  verify/$file" | sha256sum -c -
