@@ -46,4 +46,13 @@ public class SleepLogTest {
             history.record(List.of(new SleepLog.Session(i * 100, i * 100 + 90, false)));
         assertEquals(101, history.latest().size());
     }
+
+    @Test public void restoreIsIdempotentAndDoesNotEnableTracking() {
+        SleepLog history = new SleepLog(MemoryPreferences.create(new HashMap<>()));
+        var session = new SleepLog.Session(100, 200, true);
+        assertEquals(1, history.restore(List.of(session, session)));
+        assertEquals(0, history.restore(List.of(session)));
+        assertEquals(List.of(session), history.latest());
+        assertFalse(history.enabled());
+    }
 }

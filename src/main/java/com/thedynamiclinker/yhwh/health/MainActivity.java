@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private static final String SELECTED_TAB = "selected_tab";
     private enum Tab { WALK, DIET, SLEEP }
 
+    private BackupPicker backups;
     private DietPanel diet;
     private SleepPanel sleep;
     private Tab selectedTab;
@@ -71,6 +72,8 @@ public final class MainActivity extends Activity {
         store = new WalkStore(this);
         supportsSteps = TrackingService.supportsSteps(this);
         setContentView(R.layout.health_tabs);
+        backups = getLastNonConfigurationInstance() instanceof BackupPicker prior
+                ? prior : new BackupPicker(this);
         diet = new DietPanel(this);
         ((FrameLayout) findViewById(R.id.diet_host)).addView(diet, new FrameLayout.LayoutParams(-1, -1));
         sleep = new SleepPanel(this);
@@ -178,8 +181,27 @@ public final class MainActivity extends Activity {
         ContextCompat.registerReceiver(this, dateChanges, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
+    @Override public Object onRetainNonConfigurationInstance() {
+        return backups;
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        backups.result(request, result, data);
+    }
+
+    @Override protected void onPause() {
+        backups.detach();
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        backups.attach(this, () -> {
+            diet.refresh();
+            sleep.refresh();
+            render();
+        });
         if (selectedTab == Tab.DIET) diet.refresh();
         sleep.refresh();
         if (supportsSteps && !store.paused() && TrackingService.motionAllowed(this)

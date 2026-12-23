@@ -29,7 +29,28 @@ final class SleepLog {
         return new ArrayList<>(readSessions().descendingMap().values());
     }
 
+    // A user-selected backup may predate opt-in. Restore does not change subscriptions.
+    int restore(List<Session> incoming) {
+        synchronized (preferences) {
+            SharedPreferences.Editor edit = preferences.edit();
+            int added = 0;
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            for (Session session : incoming) {
+                String key = SESSION + session.endMillis();
+                if (!session.valid() || preferences.contains(key) || !seen.add(session.endMillis())) continue;
+                edit.putString(key, session.startMillis() + ":" + session.incomplete());
+                added++;
+            }
+            if (added != 0) edit.apply();
+            return added;
+        }
+    }
+
     boolean record(List<Session> incoming) {
+        synchronized (preferences) { return recordLive(incoming); }
+    }
+
+    private boolean recordLive(List<Session> incoming) {
         long enabledAt = preferences.getLong(ENABLED_AT, 0);
         if (enabledAt <= 0) return false;
         long cutoff = Math.max(enabledAt, preferences.getLong(IGNORE_BEFORE, 0));

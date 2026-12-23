@@ -65,6 +65,7 @@ public final class TrackingService extends Service implements SensorEventListene
         if (notice != null) WalkNotifications.speak(context, store, notice);
         // While walking, recheck the latest deadline instead of resetting an alarm every step.
         if (cadence.checkAt() >= 0) WalkNotifications.checkAt(context, store, cadence.checkAt());
+        else WalkNotifications.cancelCheck(context);
     }
 
     @Override public void onCreate() {

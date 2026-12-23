@@ -8,6 +8,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.text.format.DateUtils;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import java.text.NumberFormat;
 
 final class WalkNotifications {
@@ -65,15 +68,30 @@ final class WalkNotifications {
                 && (channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE);
     }
 
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static Runnable pending;
+
+    static void cancelCheck(Context context) {
+        if (pending != null) MAIN.removeCallbacks(pending);
+        pending = null;
+        context.getSystemService(AlarmManager.class).cancel(action(context, TrackingReceiver.CHECK_END));
+    }
+
     static void checkAt(Context context, WalkStore store, long elapsedMillis) {
         if (!store.alertsEnabled() || !messagesEnabled(context)) return;
+        // The inexact alarm can be batched. The handler handles an awake phone
+        // promptly and the alarm covers a sleeping CPU without an exact-alarm permission.
+        if (pending != null) MAIN.removeCallbacks(pending);
+        Context app = context.getApplicationContext();
+        pending = () -> TrackingService.checkWalkEnd(app);
+        MAIN.postDelayed(pending, Math.max(0L, elapsedMillis - SystemClock.elapsedRealtime()));
         context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
                 AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsedMillis,
                 action(context, TrackingReceiver.CHECK_END));
     }
 
     static void clear(Context context) {
-        context.getSystemService(AlarmManager.class).cancel(action(context, TrackingReceiver.CHECK_END));
+        cancelCheck(context);
         context.getSystemService(NotificationManager.class).cancel(MESSAGE_ID);
     }
 

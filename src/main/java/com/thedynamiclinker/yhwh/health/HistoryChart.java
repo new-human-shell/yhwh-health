@@ -16,7 +16,7 @@ import java.util.List;
 
 /** Pans in data coordinates, so a pinch holds the time under the fingers fixed. */
 final class HistoryChart extends View {
-    static final int WALK = 0xff89e3c2, SLEEP = 0xffc9aaff;
+    static final int WALK = 0xff89e3c2, SLEEP = 0xffc9aaff, ESTIMATE = 0xffedc180;
     private static final int GRID = 0xff42374e, INK = 0xfff7f1fb, MUTED = 0xffc0b3ca;
     record Bar(String label, long value) {}
     interface Listener {
@@ -242,6 +242,8 @@ final class HistoryChart extends View {
             }
             long value = value(i, step);
             paint.setColor(value > 0 ? chosen ? INK : sleep ? SLEEP : WALK : GRID);
+            if (!days.isEmpty() && !sleep && !chosen && days.get(0).estimated(i, Math.min(size, i + step)) > 0)
+                paint.setColor(ESTIMATE);
             float barHeight = value == 0 ? dp(2) : Math.max(dp(3), h * value / peak);
             c.drawRoundRect(center - half, bottom - barHeight, center + half, bottom, dp(3), dp(3), paint);
         }
@@ -287,6 +289,7 @@ final class HistoryChart extends View {
             paint.setColor(WALK);
             for (int m = 0; m < day.minutes; m++) {
                 if (day.steps(m, m + 1) == 0) continue;
+                paint.setColor(day.measured(m, m + 1) > 0 ? WALK : ESTIMATE);
                 int position = week ? day.wallMinute(m) : m;
                 float l = x(position);
                 c.drawRect(l, mid + dp(1), Math.max(l + dp(1), x(position + 1)), y + height - dp(3), paint);

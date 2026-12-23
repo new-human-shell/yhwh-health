@@ -51,4 +51,15 @@ public class ActivityLogTest {
         assertEquals(5_000, detail.sleep(1, 2));
         assertEquals(0, detail.sleep(2, 3));
     }
+
+    @Test public void estimatedTimesAreNotDetectedWalks() {
+        long t = START / MIN;
+        ActivityLog log = new ActivityLog(List.of(new WalkStore.Day(DATE, 101)), List.of(), ZONE, 40);
+        ActivityLog.Detail d = log.detail(DATE, List.of(new WalkStore.Minute(t, 25, 25),
+            new WalkStore.Minute(t + 1, 26, 25), new WalkStore.Minute(t + 2, 50, 50)));
+        assertEquals(101, d.steps(0, 3));
+        assertEquals(100, d.estimated(0, 3));
+        assertEquals(1, d.measured(0, 3));
+        assertEquals(List.of(new ActivityLog.Span(START + MIN, START + 2 * MIN, false)), d.walks());
+    }
 }
