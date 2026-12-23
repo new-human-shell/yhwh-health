@@ -1,6 +1,6 @@
 # YHWH Health
 
-### Agent workshop · 2.1.0
+### Agent workshop · 2.1.1
 
 From Walk, choose **Connect agent** to preview a local example or use ChatGPT.
 **My tools** opens your saved cards directly. Tap **Done** to return to Walk.
