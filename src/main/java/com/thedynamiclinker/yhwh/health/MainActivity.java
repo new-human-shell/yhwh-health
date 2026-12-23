@@ -13,18 +13,16 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.TypefaceSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -33,7 +31,13 @@ public final class MainActivity extends Activity {
     private static final int NOTIFICATIONS_PERMISSION = 2;
     private static final String ASKED_MOTION = "asked_motion";
 
-    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> render();
+    // A single sensor update can change the day, minute and count together.
+    private final Runnable refresh = this::render;
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
+        View root = getWindow().getDecorView();
+        root.removeCallbacks(refresh);
+        root.post(refresh);
+    };
     private final BroadcastReceiver dateChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (selectedTab == Tab.DIET) diet.refresh();
@@ -50,7 +54,10 @@ public final class MainActivity extends Activity {
     private Tab selectedTab;
     private WalkStore store;
     private boolean supportsSteps;
+    private TextView today;
     private TextView distance;
+    private ProgressBar goalMeter;
+    private Button goal;
     private TextView steps;
     private StepHistoryView stepHistory;
     private TextView message;
@@ -72,7 +79,14 @@ public final class MainActivity extends Activity {
         findViewById(R.id.sleep_tab).setOnClickListener(view -> showTab(Tab.SLEEP));
         showTab(state == null ? Tab.WALK : Tab.valueOf(state.getString(SELECTED_TAB, Tab.WALK.name())));
 
+        today = findViewById(R.id.walk_today_title);
         distance = findViewById(R.id.distance);
+        goalMeter = findViewById(R.id.walk_goal_meter);
+        goal = findViewById(R.id.edit_walk_goal);
+        goal.setOnClickListener(view -> settings());
+        findViewById(R.id.open_walk_settings).setOnClickListener(view -> settings());
+        findViewById(R.id.walk_today_details).setOnClickListener(
+                view -> HistoryActivity.open(this, LocalDate.now(), false));
         steps = findViewById(R.id.steps);
         stepHistory = findViewById(R.id.step_history);
         stepHistory.bind(store);
@@ -97,7 +111,7 @@ public final class MainActivity extends Activity {
 
         tracking.setBackgroundResource(R.drawable.start_button);
         tracking.setTextColor(getColor(R.color.background));
-        tracking.setOnClickListener(view -> enableTracking());
+        tracking.setOnClickListener(view -> toggleTracking());
         notifications.setOnClickListener(view -> openNotificationSettings());
     }
 
@@ -138,9 +152,9 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (selectedTab == Tab.DIET) diet.refresh();
         sleep.refresh();
-        if (supportsSteps && TrackingService.motionAllowed(this)
+        if (supportsSteps && !store.paused() && TrackingService.motionAllowed(this)
                 && (store.enabled() || Build.VERSION.SDK_INT >= 29)) {
-            beginTracking(false);
+            beginTracking();
         }
         render();
     }
@@ -148,26 +162,37 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         unregisterReceiver(dateChanges);
         store.preferences.unregisterOnSharedPreferenceChangeListener(changes);
+        getWindow().getDecorView().removeCallbacks(refresh);
         super.onStop();
     }
 
     private void render() {
         int total = store.stepsToday();
         Locale locale = getResources().getConfiguration().getLocales().get(0);
-        boolean miles = "US".equals(locale.getCountry()) || "GB".equals(locale.getCountry());
+        boolean paused = store.paused();
+        today.setText(paused ? R.string.walk_today_paused : R.string.walk_today);
+        NumberFormat integers = NumberFormat.getIntegerInstance(locale);
+        steps.setText(integers.format(total));
         NumberFormat decimals = NumberFormat.getNumberInstance(locale);
         decimals.setMinimumFractionDigits(2);
         decimals.setMaximumFractionDigits(2);
-        SpannableStringBuilder reading = new SpannableStringBuilder(decimals.format(WalkStore.distance(total, miles)));
-        int unitStart = reading.length();
-        reading.append(' ').append(getString(miles ? R.string.miles : R.string.kilometers));
-        reading.setSpan(new RelativeSizeSpan(0.29f), unitStart, reading.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        reading.setSpan(new TypefaceSpan("sans-serif-medium"), unitStart, reading.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        reading.setSpan(new ForegroundColorSpan(getColor(R.color.accent)), unitStart, reading.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        distance.setText(reading);
-        steps.setText(getResources().getQuantityString(R.plurals.steps, total,
-                NumberFormat.getIntegerInstance(locale).format(total)));
+        String length = decimals.format(store.estimate(total));
+        String unit = getString(store.miles() ? R.string.miles : R.string.kilometers);
+        int rate = store.kcalPerThousand();
+        distance.setText(rate > 0
+                ? getString(R.string.walk_summary_energy, length, unit,
+                        integers.format(Math.round(total * (double) rate / 1_000)))
+                : getString(R.string.walk_summary_distance, length, unit));
+
+        int target = store.goal();
+        goalMeter.setMax(target);
+        goalMeter.setProgress(Math.min(total, target));
+        NumberFormat percent = NumberFormat.getPercentInstance(locale);
+        percent.setRoundingMode(RoundingMode.DOWN);
+        goal.setText(total >= target
+                ? getString(R.string.walk_goal_complete, integers.format(target))
+                : getString(R.string.walk_goal_progress, integers.format(target),
+                        percent.format((double) total / target)));
         stepHistory.update();
         message.setText(store.message(getString(R.string.get_up)));
 
@@ -175,17 +200,43 @@ public final class MainActivity extends Activity {
         TrackingService.State state = TrackingService.state();
         boolean running = state == TrackingService.State.RUNNING && motionAllowed;
         boolean starting = state == TrackingService.State.STARTING && motionAllowed;
-        tracking.setVisibility(supportsSteps && !running && !starting ? View.VISIBLE : View.GONE);
-        tracking.setText(!motionAllowed ? R.string.allow_activity : store.trackingFailed()
+        tracking.setVisibility(supportsSteps && !starting ? View.VISIBLE : View.GONE);
+        tracking.setEnabled(!paused || state == TrackingService.State.STOPPED);
+        tracking.setText(!motionAllowed ? R.string.allow_activity : paused ? R.string.walk_resume
+                : running ? R.string.walk_pause : store.trackingFailed()
                 ? R.string.retry_tracking : R.string.start_tracking);
-        notifications.setVisibility(running && !WalkNotifications.messagesEnabled(this) ? View.VISIBLE : View.GONE);
+        notifications.setVisibility(running && !paused && store.alertsEnabled()
+                && !WalkNotifications.messagesEnabled(this) ? View.VISIBLE : View.GONE);
         if (!supportsSteps) status.setText(R.string.sensor_missing);
+        else if (paused) status.setText(R.string.walk_paused);
         else if (running) status.setText(R.string.tracking_active);
         else if (starting) status.setText(R.string.tracking_starting);
         else if (!motionAllowed) status.setText(R.string.tracking_permission_hint);
-        else status.setText(R.string.tracking_failed);
-        status.setVisibility(!supportsSteps || running || starting || !motionAllowed || store.trackingFailed()
-                ? View.VISIBLE : View.GONE);
+        else if (store.trackingFailed()) status.setText(R.string.tracking_failed);
+        else status.setText(null);
+    }
+
+    private void settings() {
+        WalkSettings.show(this, store, () -> {
+            if (!store.alertsEnabled()) WalkNotifications.clear(this);
+            StepWidget.refresh(this);
+            render();
+        });
+    }
+
+    private void toggleTracking() {
+        if (!store.paused() && TrackingService.state() == TrackingService.State.RUNNING
+                && TrackingService.motionAllowed(this)) {
+            store.setPaused(true);
+            stopService(new Intent(this, TrackingService.class));
+            StepWidget.refresh(this);
+            render();
+        } else if (store.paused() && TrackingService.motionAllowed(this)) {
+            beginTracking();
+            render();
+        } else {
+            enableTracking();
+        }
     }
 
     private boolean needsActivitySettings() {
@@ -204,12 +255,12 @@ public final class MainActivity extends Activity {
             permissions.add(Manifest.permission.ACTIVITY_RECOGNITION);
             store.preferences.edit().putBoolean(ASKED_MOTION, true).apply();
         }
-        if (Build.VERSION.SDK_INT >= 33
+        if (store.alertsEnabled() && Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS);
         }
         if (permissions.isEmpty()) {
-            beginTracking(true);
+            beginTracking();
             render();
         }
         else requestPermissions(permissions.toArray(new String[0]), SETUP_PERMISSIONS);
@@ -218,13 +269,17 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (sleep.onPermissionsResult(requestCode)) return;
-        if (requestCode == SETUP_PERMISSIONS && TrackingService.motionAllowed(this)) beginTracking(true);
+        if (requestCode == SETUP_PERMISSIONS && TrackingService.motionAllowed(this)) beginTracking();
         render();
     }
 
-    private void beginTracking(boolean announce) {
+    private void beginTracking() {
+        if (store.paused()) {
+            store.setPaused(false);
+            StepWidget.refresh(this);
+        }
         store.enableTracking();
-        TrackingService.start(this, announce);
+        TrackingService.start(this);
     }
 
     private void openNotificationSettings() {

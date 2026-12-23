@@ -1,0 +1,47 @@
+name: Build YHWH Health
+on:
+  push:
+    branches: [master, build/health-2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: new-human-shell/yhwh-el
+          ref: 521d2a00725f71b4e46d2e853aa1070aee309704
+          path: src/yhwh-el
+          persist-credentials: false
+          sparse-checkout: |
+            etc/default
+            include
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build Android 8+ APK and test steps, notifications and sleep
+        run: |
+          set -eu
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36'
+          fi
+          bash gradlew --no-daemon --parallel -PmanagedApk testDebugUnitTest assembleRelease
+          cp build/outputs/apk/release/*-unsigned.apk health-unsigned.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          "$tools" dump badging health-unsigned.apk > "$RUNNER_TEMP/metadata"
+          grep "^package: name='com.thedynamiclinker.yhwh.health.mobile'" "$RUNNER_TEMP/metadata"
+          sha256sum health-unsigned.apk
+          grep -ho 'tests="[0-9]*"' build/test-results/testDebugUnitTest/TEST-*.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: health-unsigned
+          path: health-unsigned.apk
+          if-no-files-found: error

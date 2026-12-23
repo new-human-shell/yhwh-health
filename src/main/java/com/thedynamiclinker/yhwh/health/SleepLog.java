@@ -10,7 +10,6 @@ final class SleepLog {
     private static final String ENABLED_AT = "enabled_at";
     private static final String IGNORE_BEFORE = "ignore_before";
     private static final String SESSION = "session.";
-    private static final int MAX_SESSIONS = 90;
 
     record Session(long startMillis, long endMillis, boolean incomplete) {
         boolean valid() { return startMillis > 0 && endMillis > startMillis; }
@@ -43,10 +42,6 @@ final class SleepLog {
             if (session.equals(previous) || previous != null && !previous.incomplete() && session.incomplete()) continue;
             sessions.put(session.endMillis(), session);
             edit.putString(SESSION + session.endMillis(), session.startMillis() + ":" + session.incomplete());
-            changed = true;
-        }
-        while (sessions.size() > MAX_SESSIONS) {
-            edit.remove(SESSION + sessions.pollFirstEntry().getKey());
             changed = true;
         }
         if (changed) edit.apply();

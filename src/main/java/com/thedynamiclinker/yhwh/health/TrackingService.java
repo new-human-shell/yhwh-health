@@ -17,15 +17,13 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 public final class TrackingService extends Service implements SensorEventListener {
-    private static final String ANNOUNCE = "announce";
     static final String STATE_CHANGED = "com.thedynamiclinker.yhwh.health.TRACKING_STATE_CHANGED";
 
     enum State { STOPPED, STARTING, RUNNING }
 
     private static State state = State.STOPPED;
-    private static long lastStep = -1;
-
-    private final WalkingCadence cadence = new WalkingCadence();
+    // The service, sensor listener and alarm receiver all execute on the main looper.
+    private static WalkingCadence cadence;
     private WalkStore store;
     private SensorManager sensors;
 
@@ -41,11 +39,11 @@ public final class TrackingService extends Service implements SensorEventListene
 
     static State state() { return state; }
 
-    static void start(Context context, boolean announce) {
-        if (state != State.STOPPED || !motionAllowed(context)) return;
+    static void start(Context context) {
+        if (state != State.STOPPED || !motionAllowed(context) || new WalkStore(context).paused()) return;
         setState(context, State.STARTING);
         try {
-            context.startForegroundService(new Intent(context, TrackingService.class).putExtra(ANNOUNCE, announce));
+            context.startForegroundService(new Intent(context, TrackingService.class));
         } catch (IllegalStateException | SecurityException failure) {
             new WalkStore(context).markTrackingFailed();
             setState(context, State.STOPPED);
@@ -58,22 +56,21 @@ public final class TrackingService extends Service implements SensorEventListene
         context.sendBroadcast(new Intent(STATE_CHANGED).setPackage(context.getPackageName()));
     }
 
-    static void remind(Context context) {
+    static void checkWalkEnd(Context context) {
+        if (state != State.RUNNING || cadence == null || !motionAllowed(context)) return;
         WalkStore store = new WalkStore(context);
-        if (state != State.RUNNING || !store.enabled() || !motionAllowed(context)) return;
+        if (!store.enabled() || store.paused()) return;
 
-        long elapsed = SystemClock.elapsedRealtime() - lastStep;
-        if (lastStep >= 0 && elapsed < WalkingCadence.IDLE_INTERVAL) {
-            WalkNotifications.scheduleIdle(context, WalkingCadence.IDLE_INTERVAL - elapsed);
-        } else {
-            WalkNotifications.speak(context, store, store.nextIdleLine());
-            WalkNotifications.scheduleIdle(context, WalkingCadence.IDLE_INTERVAL);
-        }
+        WalkingCadence.Notice notice = cadence.finishIfIdle(SystemClock.elapsedRealtime());
+        if (notice != null) WalkNotifications.speak(context, store, notice);
+        // While walking, recheck the latest deadline instead of resetting an alarm every step.
+        if (cadence.checkAt() >= 0) WalkNotifications.checkAt(context, store, cadence.checkAt());
     }
 
     @Override public void onCreate() {
         super.onCreate();
         store = new WalkStore(this);
+        cadence = new WalkingCadence();
         sensors = getSystemService(SensorManager.class);
         WalkNotifications.createChannels(this);
     }
@@ -84,7 +81,7 @@ public final class TrackingService extends Service implements SensorEventListene
         boolean registered = false;
         try {
             startForeground(WalkNotifications.TRACKING_ID, WalkNotifications.tracking(this));
-            if (store.enabled() && motionAllowed(this)) {
+            if (store.enabled() && !store.paused() && motionAllowed(this)) {
                 for (Sensor sensor : stepSensors(sensors)) {
                     if (sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
                         registered = true;
@@ -96,19 +93,14 @@ public final class TrackingService extends Service implements SensorEventListene
             // Access or the foreground start can be revoked while Android creates the service.
         }
         if (!registered) {
-            if (store.enabled() && motionAllowed(this)) store.markTrackingFailed();
+            if (store.enabled() && !store.paused() && motionAllowed(this)) store.markTrackingFailed();
             setState(this, State.STOPPED);
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        lastStep = -1;
         store.clearTrackingFailed();
         setState(this, State.RUNNING);
-        if (intent != null && intent.getBooleanExtra(ANNOUNCE, false)) {
-            WalkNotifications.speak(this, store, WalkingCadence.Line.GET_UP);
-        }
-        WalkNotifications.scheduleIdle(this, WalkingCadence.IDLE_INTERVAL);
         return START_STICKY;
     }
 
@@ -125,7 +117,7 @@ public final class TrackingService extends Service implements SensorEventListene
 
     @Override public void onSensorChanged(SensorEvent event) {
         if (state != State.RUNNING) return;
-        if (!motionAllowed(this)) {
+        if (store.paused() || !motionAllowed(this)) {
             stopSelf();
             return;
         }
@@ -137,9 +129,12 @@ public final class TrackingService extends Service implements SensorEventListene
         long now = SystemClock.elapsedRealtime();
         long stepTime = Math.min(now, event.timestamp / 1_000_000L);
         store.addSteps(count, System.currentTimeMillis() - (now - stepTime));
-        lastStep = Math.max(lastStep, stepTime);
-        WalkingCadence.Line line = cadence.onSteps(stepTime, now, LocalTime.now().getHour());
-        if (line != null) WalkNotifications.speak(this, store, line);
+        StepWidget.changed(this);
+        WalkingCadence.Notice notice = cadence.onSteps(count, stepTime, now, LocalTime.now().getHour());
+        if (notice != null) {
+            WalkNotifications.speak(this, store, notice);
+            if (cadence.checkAt() >= 0) WalkNotifications.checkAt(this, store, cadence.checkAt());
+        }
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
@@ -149,6 +144,7 @@ public final class TrackingService extends Service implements SensorEventListene
     @Override public void onDestroy() {
         setState(this, State.STOPPED);
         if (sensors != null) sensors.unregisterListener(this);
+        cadence = null;
         WalkNotifications.clear(this);
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();

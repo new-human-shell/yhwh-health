@@ -1,0 +1,49 @@
+name: Check Android history screens
+on:
+  push:
+    branches: [build/health-2]
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: new-human-shell/yhwh-el
+          ref: 521d2a00725f71b4e46d2e853aa1070aee309704
+          path: src/yhwh-el
+          persist-credentials: false
+          sparse-checkout: |
+            etc/default
+            include
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Assemble debug version for emulator
+        run: bash gradlew -PmanagedApk assembleDebug
+      - name: Allow runner to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install build/outputs/apk/debug/*.apk
+            python3 .github/smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-history-screens
+          path: screenshots

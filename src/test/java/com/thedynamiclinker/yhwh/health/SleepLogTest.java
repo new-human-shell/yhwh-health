@@ -38,4 +38,12 @@ public class SleepLogTest {
         assertTrue(history.record(List.of(next)));
         assertEquals(List.of(next), history.latest());
     }
+
+    @Test public void keepsMoreThanNinetySessions() {
+        SleepLog history = new SleepLog(MemoryPreferences.create(new HashMap<>()));
+        history.enable(1);
+        for (int i = 1; i <= 101; i++)
+            history.record(List.of(new SleepLog.Session(i * 100, i * 100 + 90, false)));
+        assertEquals(101, history.latest().size());
+    }
 }

@@ -50,6 +50,14 @@ final class SleepPanel extends ScrollView {
         action.setOnClickListener(view -> start());
         disable.setOnClickListener(view -> tracker.disable());
         history.setOnClickListener(view -> showHistory());
+        findViewById(R.id.sleep_chart).setOnClickListener(view -> HistoryActivity.sleepWeek(activity));
+        findViewById(R.id.sleep_overlay).setOnClickListener(view -> HistoryActivity.overlay(activity));
+        duration.setOnClickListener(view -> {
+            var sessions = tracker.sessions();
+            if (!sessions.isEmpty()) HistoryActivity.open(activity, Instant.ofEpochMilli(sessions.get(0).endMillis() - 1)
+                .atZone(ZoneId.systemDefault()).toLocalDate(), true);
+            else HistoryActivity.sleepWeek(activity);
+        });
         ViewGroup page = findViewById(R.id.sleep_page);
         int maxWidth = Math.round(528 * getResources().getDisplayMetrics().density);
         addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -151,7 +159,9 @@ final class SleepPanel extends ScrollView {
         List<SleepLog.Session> sessions = tracker.sessions();
         String[] rows = new String[sessions.size()];
         for (int i = 0; i < sessions.size(); i++) rows[i] = duration(sessions.get(i)) + "\n" + details(sessions.get(i));
-        new AlertDialog.Builder(activity).setTitle(R.string.sleep_history).setItems(rows, null)
+        new AlertDialog.Builder(activity).setTitle(R.string.sleep_history).setItems(rows, (dialog, i) ->
+                HistoryActivity.open(activity, Instant.ofEpochMilli(sessions.get(i).endMillis() - 1)
+                    .atZone(ZoneId.systemDefault()).toLocalDate(), true))
             .setNegativeButton(android.R.string.ok, null)
             .setNeutralButton(R.string.sleep_clear_history, (dialog, which) ->
                 new AlertDialog.Builder(activity).setTitle(R.string.sleep_clear_history)

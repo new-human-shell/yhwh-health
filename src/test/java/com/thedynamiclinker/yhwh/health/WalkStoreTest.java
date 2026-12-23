@@ -6,8 +6,11 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class WalkStoreTest {
     @Test public void migratesTheLastSavedDayOnceAndAccumulatesNewSteps() {
@@ -18,11 +21,89 @@ public class WalkStoreTest {
         SharedPreferences preferences = MemoryPreferences.create(persisted);
 
         WalkStore store = new WalkStore(preferences);
+        assertTrue(store.minutes(previousDay).isEmpty());
         store.addSteps(13, timestamp(previousDay));
         store.addSteps(227, timestamp(previousDay.plusDays(1)));
         WalkStore reopened = new WalkStore(preferences);
         assertEquals(List.of(new WalkStore.Day(previousDay.plusDays(1), 227), new WalkStore.Day(previousDay, 1220)),
             reopened.stepHistory());
+        assertEquals(List.of(new WalkStore.Minute(timestamp(previousDay) / 60_000, 13)),
+                reopened.minutes(previousDay));
+    }
+
+    @Test public void combinesBatchesWithinMinutesAndOnlyTouchesTheRequestedArchive() {
+        LocalDate day = LocalDate.of(2026, 1, 1);
+        long noon = timestamp(day);
+        SharedPreferences summary = MemoryPreferences.create(new HashMap<>());
+        Map<Long, SharedPreferences> files = new HashMap<>();
+        WalkStore store = new WalkStore(summary, date ->
+                files.computeIfAbsent(date, key -> MemoryPreferences.create(new HashMap<>())));
+        store.addSteps(14, noon);
+        store.addSteps(3, noon + 59_999);
+        assertTrue(files.get(day.toEpochDay()).getAll().isEmpty());
+        store.addSteps(9, noon + 60_000);
+        store.addSteps(4, noon + 1_000);
+        WalkStore reopened = new WalkStore(summary, files::get);
+        List<WalkStore.Minute> expected = List.of(new WalkStore.Minute(noon / 60_000, 21),
+                new WalkStore.Minute(noon / 60_000 + 1, 9));
+        assertEquals(expected, reopened.minutes(day));
+        assertEquals(30, reopened.stepHistory().get(0).steps());
+        assertTrue(reopened.minutes(day.minusDays(1)).isEmpty());
+
+        store.addSteps(8, timestamp(day.plusDays(1)));
+        assertEquals(expected, reopened.minutes(day));
+        assertEquals(8, reopened.minutes(day.plusDays(1)).get(0).steps());
+        WalkStore summaryOnly = new WalkStore(summary, date -> { throw new AssertionError(date); });
+        assertEquals(2, summaryOnly.stepHistory().size());
+        assertEquals(30, summaryOnly.recentDays(day, 1).get(0).steps());
+    }
+
+    @Test public void preservesBothOccurrencesOfTheRepeatedHourAndTheRecordingDateAfterTravel() {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+            LocalDate day = LocalDate.of(2026, 11, 1);
+            long first = day.atTime(1, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long second = first + 3_600_000L;
+            WalkStore store = new WalkStore(MemoryPreferences.create(new HashMap<>()));
+            store.addSteps(5, first);
+            store.addSteps(7, second);
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"));
+            assertEquals(List.of(new WalkStore.Minute(first / 60_000, 5), new WalkStore.Minute(second / 60_000, 7)),
+                    store.minutes(day));
+            assertTrue(store.minutes(day.minusDays(1)).isEmpty());
+            assertEquals(List.of(new WalkStore.Day(day, 12)), store.stepHistory());
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    @Test public void persistsPauseAlertsGoalsAndDistancePreferences() {
+        SharedPreferences preferences = MemoryPreferences.create(new HashMap<>());
+        WalkStore store = new WalkStore(preferences);
+        assertFalse(store.paused());
+        assertTrue(store.alertsEnabled());
+        assertEquals(6_000, store.goal());
+        assertEquals(75, store.strideCm());
+        store.setPaused(true);
+        store.setAlertsEnabled(false);
+        store.setGoal(12_000);
+        store.setStrideCm(80);
+        store.setMiles(false);
+        WalkStore reopened = new WalkStore(preferences);
+        assertTrue(reopened.paused());
+        assertFalse(reopened.alertsEnabled());
+        assertEquals(12_000, reopened.goal());
+        assertEquals(80, reopened.strideCm());
+        assertFalse(reopened.miles());
+        assertEquals(0.8, reopened.estimate(1_000), 0.000001);
+        reopened.setMiles(true);
+        assertEquals(800.0 / 1_609.344, reopened.estimate(1_000), 0.000001);
+        reopened.addSteps(8, timestamp(LocalDate.now()));
+        assertTrue(reopened.stepHistory().isEmpty());
+        reopened.setPaused(false);
+        reopened.addSteps(8, timestamp(LocalDate.now()));
+        assertEquals(8, reopened.stepsToday());
     }
 
     @Test public void storesOutOfOrderSensorBatchesUnderTheirLocalDays() {

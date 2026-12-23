@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="walk_today">Steps today</string>
+    <string name="walk_today_paused">Steps today · Paused</string>
+    <string name="walk_summary_distance">Estimated %1$s %2$s</string>
+    <string name="walk_summary_energy">Estimated %1$s %2$s · %3$s kcal</string>
+    <string name="walk_goal_progress">Goal %1$s · %2$s · Edit</string>
+    <string name="walk_goal_complete">Goal reached · %1$s steps · Edit</string>
+    <string name="walk_pause">Pause</string>
+    <string name="walk_resume">Resume</string>
+    <string name="walk_paused">Step counting paused</string>
+    <string name="walk_overlay">Overlay</string>
+    <string name="walk_overlay_description">Overlay steps and sleep</string>
+    <string name="walk_select_day">Tap a day</string>
+</resources>

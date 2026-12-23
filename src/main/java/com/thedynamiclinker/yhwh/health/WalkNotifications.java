@@ -7,7 +7,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
+import android.text.format.DateUtils;
+import java.text.NumberFormat;
 
 final class WalkNotifications {
     static final String MESSAGES_CHANNEL = "messages";
@@ -28,22 +29,28 @@ final class WalkNotifications {
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(context.getString(R.string.tracking_notification))
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .build();
     }
 
-    static void speak(Context context, WalkStore store, WalkingCadence.Line line) {
+    static void speak(Context context, WalkStore store, WalkingCadence.Notice notice) {
+        WalkingCadence.Line line = notice.line();
         String message = switch (line) {
             case GET_UP -> store.getUpMessage(context.getResources().getStringArray(R.array.get_up_messages));
             case LEAVE_HOME -> context.getString(R.string.leave_home);
             case LAND -> BuildConfig.LAND_PROMISE;
             case STARS -> context.getString(R.string.stars);
+            case FINISHED -> context.getString(R.string.walk_summary,
+                    NumberFormat.getIntegerInstance().format(notice.steps()),
+                    DateUtils.formatElapsedTime(notice.durationMillis() / 1_000L));
         };
         store.remember(message, line);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager.areNotificationsEnabled()) {
+        if (store.alertsEnabled() && messagesEnabled(context)) {
+            int title = line == WalkingCadence.Line.FINISHED ? R.string.walk_finished : R.string.walk_started;
             manager.notify(MESSAGE_ID, notification(context, MESSAGES_CHANNEL)
-                    .setContentTitle(context.getString(R.string.yhwh))
+                    .setContentTitle(context.getString(title, context.getString(R.string.yhwh)))
                     .setContentText(message)
                     .setStyle(new Notification.BigTextStyle().bigText(message))
                     .setAutoCancel(true)
@@ -58,14 +65,15 @@ final class WalkNotifications {
                 && (channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE);
     }
 
-    static void scheduleIdle(Context context, long delay) {
+    static void checkAt(Context context, WalkStore store, long elapsedMillis) {
+        if (!store.alertsEnabled() || !messagesEnabled(context)) return;
         context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay,
-                action(context, TrackingReceiver.REMIND));
+                AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsedMillis,
+                action(context, TrackingReceiver.CHECK_END));
     }
 
     static void clear(Context context) {
-        context.getSystemService(AlarmManager.class).cancel(action(context, TrackingReceiver.REMIND));
+        context.getSystemService(AlarmManager.class).cancel(action(context, TrackingReceiver.CHECK_END));
         context.getSystemService(NotificationManager.class).cancel(MESSAGE_ID);
     }
 
