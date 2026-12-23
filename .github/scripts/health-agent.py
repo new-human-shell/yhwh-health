@@ -31,6 +31,8 @@ def look(label,hit=False,swipe=False):
             xml=ET.fromstring(adb('exec-out','cat','/data/local/tmp/check.xml'))
         except (sp.SubprocessError,ET.ParseError):continue
         rows=[]
+        if trial in (2,5,9):
+            print('Visible packages',sorted(set(n.get('package','') for n in xml.iter('node'))),flush=True)
         for node in xml.iter('node'):
             if node.get('package')!=pkg:continue
             line=' '.join((node.get('text','')+' '+node.get('content-desc','')).split()).lower()
@@ -50,6 +52,10 @@ def look(label,hit=False,swipe=False):
             if hit:adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
             print('Tapped' if hit else 'Found',label,flush=True)
             return
+        if not rows and trial in (2,5) and label=='Big Dark Terror':
+            print('Empty app window after startup. Checking device state.',flush=True)
+            start()
+            continue
         if label=='Agent workshop' and trial in (1,4,7) and any(r[0] in ('connect agent','agent','connectagent') for r in rows):
             print('Waiting for WebView input',flush=True)
             look('Connect agent',True)
@@ -60,15 +66,18 @@ def look(label,hit=False,swipe=False):
             continue
         if swipe and trial>=1:adb('shell','input','swipe',str(w//2),str(h*76//100),str(w//2),str(h*52//100),'610')
     print('Bundled controls seen on clean emulator:',[s[0][:40] for s in rows][:35],flush=True)
+    print(adb('shell','logcat','-d','-b','crash','-t','70')[:4800], flush=True)
     raise AssertionError(label)
 # Ensure examples are fully within the WebView for accessibility taps.
 adb('shell','wm','density','285')
 time.sleep(2)
 
-adb('install','health.apk')
+print(adb('install','health.apk'),flush=True)
 def start():
+    adb('shell','input','keyevent','KEYCODE_WAKEUP')
+    adb('shell','wm','dismiss-keyguard')
     adb('shell','am','force-stop',pkg)
-    adb('shell','am','start','-W','-n',activity)
+    print(adb('shell','am','start','-W','-n',activity),flush=True)
     time.sleep(3)
 start()
 look('Big Dark Terror')
