@@ -1,0 +1,29 @@
+name: Check signed Health agent
+on:
+  push:
+    branches: [checks/health-agent]
+    paths: ['.github/workflows/health-agent.yml', '.github/scripts/health-agent.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify signed Health APK, signer and payload
+        run: python3 .github/scripts/health-agent.py download
+      - name: Enable emulator acceleration
+        run: sudo setfacl -m "u:$USER:rw" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          target: default
+          disable-animations: true
+          script: python3 .github/scripts/health-agent.py device
