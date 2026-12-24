@@ -27,8 +27,8 @@ android {
         applicationId managed ? 'com.thedynamiclinker.yhwh.health.mobile' : 'com.thedynamiclinker.yhwh.health'
         minSdk 26
         targetSdk 36
-        versionCode 13
-        versionName '2.2.1'
+        versionCode 14
+        versionName '2.2.2'
         buildConfigField 'String', 'LAND_PROMISE', JsonOutput.toJson(words.footer)
     }
 

@@ -19,7 +19,7 @@ import android.window.OnBackInvokedDispatcher;
  * SettingsAdapter implements a small allowlist specific to the containing app. */
 public final class AgentActivity extends Activity {
     static final String APP_NAME = "YHWH Health";
-    static final String APP_VERSION = "2.2.1";
+    static final String APP_VERSION = "2.2.2";
     static final String RETURN_SCHEME = "yhwh-health-agent";
     private WebView web;
     private FolderStream folders;
