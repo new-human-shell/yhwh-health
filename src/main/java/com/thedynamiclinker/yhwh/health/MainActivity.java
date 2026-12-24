@@ -286,7 +286,7 @@ public final class MainActivity extends Activity {
                 : running ? R.string.walk_pause : store.trackingFailed()
                 ? R.string.retry_tracking : R.string.start_tracking);
         notifications.setVisibility(running && !paused && store.alertsEnabled()
-                && !WalkNotifications.messagesEnabled(this) ? View.VISIBLE : View.GONE);
+                && !WalkNotifications.messagesEnabled(this, store) ? View.VISIBLE : View.GONE);
         if (!supportsSteps) status.setText(R.string.sensor_missing);
         else if (paused) status.setText(R.string.walk_paused);
         else if (running) status.setText(R.string.tracking_active);
@@ -298,9 +298,11 @@ public final class MainActivity extends Activity {
 
     private void settings() {
         boolean alertsWereOn = store.alertsEnabled();
+        boolean wasQuiet = store.quietAlerts();
         WalkSettings.show(this, store, () -> {
             if (!store.alertsEnabled()) WalkNotifications.clear(this);
-            else if (!alertsWereOn && supportsSteps && !WalkNotifications.messagesEnabled(this))
+            else if (wasQuiet != store.quietAlerts()) WalkNotifications.clearMessage(this);
+            if (store.alertsEnabled() && !alertsWereOn && supportsSteps && !WalkNotifications.messagesEnabled(this, store))
                 openNotificationSettings();
             StepWidget.refresh(this);
             render();
@@ -325,7 +327,7 @@ public final class MainActivity extends Activity {
         beginTracking();
         render();
         // Walk alerts are optional. Never gate counting on permission to send alerts.
-        if (store.alertsEnabled() && !WalkNotifications.messagesEnabled(this)
+        if (store.alertsEnabled() && !WalkNotifications.messagesEnabled(this, store)
                 && Build.VERSION.SDK_INT >= 33 && !store.preferences.getBoolean(ASKED_NOTIFICATIONS, false)
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             openNotificationSettings();
@@ -338,7 +340,7 @@ public final class MainActivity extends Activity {
         if (requestCode == SETUP_PERMISSIONS) {
             if (TrackingService.motionAllowed(this)) startFromButton();
             else PermissionHelp.motionDenied(this, PermissionHelp.WALK_SETTINGS);
-        } else if (requestCode == NOTIFICATIONS_PERMISSION && !WalkNotifications.messagesEnabled(this)) {
+        } else if (requestCode == NOTIFICATIONS_PERMISSION && !WalkNotifications.messagesEnabled(this, store)) {
             offerNotificationSettings();
         }
         render();
@@ -370,7 +372,7 @@ public final class MainActivity extends Activity {
         Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
         if (channel) settings.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_CHANNEL_ID, WalkNotifications.MESSAGES_CHANNEL);
+                .putExtra(Settings.EXTRA_CHANNEL_ID, WalkNotifications.messageChannel(this, store));
         PermissionHelp.offer(this, "Walk alerts are off",
                 channel ? "Turn on the walk messages channel to receive alerts."
                         : "Turn on notifications for YHWH Health to receive walk alerts.",

@@ -8,7 +8,10 @@
     <string name="walk_kcal_hint">Enter your own rate to estimate calories. Leave blank to hide them.</string>
     <string name="walk_metric">Kilometers</string>
     <string name="walk_imperial">Miles</string>
-    <string name="walk_alerts">Notify me when a walk starts or ends</string>
+    <string name="walk_alerts">Notify me when a walk ends</string>
+    <string name="walk_start_alerts">Also notify me when a walk starts</string>
+    <string name="walk_quiet_alerts">Quiet delivery (no sound or vibration)</string>
+    <string name="walk_quiet_channel">Quiet walk summaries</string>
     <string name="walk_save">Save</string>
     <string name="walk_positive">Enter a whole number greater than zero.</string>
     <string name="walk_rate_invalid">Enter a whole number or leave blank.</string>

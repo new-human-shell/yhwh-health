@@ -14,17 +14,34 @@ import android.os.SystemClock;
 import java.text.NumberFormat;
 
 final class WalkNotifications {
-    static final String MESSAGES_CHANNEL = "messages";
+    private static final String MESSAGES_CHANNEL = "messages";
+    private static final String QUIET_CHANNEL = "walk_summaries_quiet";
     static final int TRACKING_ID = 1;
     private static final String TRACKING_CHANNEL = "tracking";
     private static final int MESSAGE_ID = 2;
 
     static void createChannels(Context context) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(TRACKING_CHANNEL,
-                context.getString(R.string.tracking_channel), NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(quietChannel(TRACKING_CHANNEL, context.getString(R.string.tracking_channel)));
+        manager.createNotificationChannel(quietChannel(QUIET_CHANNEL, context.getString(R.string.walk_quiet_channel)));
         manager.createNotificationChannel(new NotificationChannel(MESSAGES_CHANNEL,
                 context.getString(R.string.messages_channel), NotificationManager.IMPORTANCE_DEFAULT));
+    }
+
+    private static NotificationChannel quietChannel(String id, String name) {
+        NotificationChannel channel = new NotificationChannel(id, name, NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null, null);
+        channel.enableVibration(false);
+        channel.setShowBadge(false);
+        return channel;
+    }
+
+    static String messageChannel(Context context, WalkStore store) {
+        // An existing blocked channel remains the user's opt-out on upgrade.
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        NotificationChannel existing = manager.getNotificationChannel(MESSAGES_CHANNEL);
+        if (existing != null && existing.getImportance() == NotificationManager.IMPORTANCE_NONE) return MESSAGES_CHANNEL;
+        return store.quietAlerts() ? QUIET_CHANNEL : MESSAGES_CHANNEL;
     }
 
     static Notification tracking(Context context) {
@@ -50,9 +67,9 @@ final class WalkNotifications {
         };
         store.remember(message, line);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (store.alertsEnabled() && messagesEnabled(context)) {
+        if (store.shouldNotify(line) && messagesEnabled(context, store)) {
             int title = line == WalkingCadence.Line.FINISHED ? R.string.walk_finished : R.string.walk_started;
-            manager.notify(MESSAGE_ID, notification(context, MESSAGES_CHANNEL)
+            manager.notify(MESSAGE_ID, notification(context, messageChannel(context, store))
                     .setContentTitle(context.getString(title, context.getString(R.string.yhwh)))
                     .setContentText(message)
                     .setStyle(new Notification.BigTextStyle().bigText(message))
@@ -61,9 +78,9 @@ final class WalkNotifications {
         }
     }
 
-    static boolean messagesEnabled(Context context) {
+    static boolean messagesEnabled(Context context, WalkStore store) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        NotificationChannel channel = manager.getNotificationChannel(MESSAGES_CHANNEL);
+        NotificationChannel channel = manager.getNotificationChannel(messageChannel(context, store));
         return manager.areNotificationsEnabled()
                 && (channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE);
     }
@@ -78,7 +95,7 @@ final class WalkNotifications {
     }
 
     static void checkAt(Context context, WalkStore store, long elapsedMillis) {
-        if (!store.alertsEnabled() || !messagesEnabled(context)) return;
+        if (!store.alertsEnabled() || !messagesEnabled(context, store)) return;
         // The inexact alarm can be batched. The handler handles an awake phone
         // promptly and the alarm covers a sleeping CPU without an exact-alarm permission.
         if (pending != null) MAIN.removeCallbacks(pending);
@@ -92,6 +109,10 @@ final class WalkNotifications {
 
     static void clear(Context context) {
         cancelCheck(context);
+        clearMessage(context);
+    }
+
+    static void clearMessage(Context context) {
         context.getSystemService(NotificationManager.class).cancel(MESSAGE_ID);
     }
 

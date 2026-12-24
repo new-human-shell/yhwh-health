@@ -40,11 +40,15 @@ final class WalkSettings {
         hint.setTextSize(13);
         hint.setPadding(0, 0, 0, inset / 2);
         form.addView(hint);
-        CheckBox alerts = new CheckBox(activity);
-        alerts.setText(R.string.walk_alerts);
-        alerts.setChecked(store.alertsEnabled());
-        alerts.setMinHeight(inset * 2);
-        form.addView(alerts);
+        CheckBox alerts = checkBox(form, R.string.walk_alerts, store.alertsEnabled());
+        CheckBox starts = checkBox(form, R.string.walk_start_alerts, store.alertStarts());
+        CheckBox quiet = checkBox(form, R.string.walk_quiet_alerts, store.quietAlerts());
+        starts.setEnabled(alerts.isChecked());
+        quiet.setEnabled(alerts.isChecked());
+        alerts.setOnCheckedChangeListener((button, enabled) -> {
+            starts.setEnabled(enabled);
+            quiet.setEnabled(enabled);
+        });
 
         AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.walk_settings)
@@ -64,10 +68,19 @@ final class WalkSettings {
             store.setStrideCm(cm);
             store.setMiles(mi.isChecked());
             store.setKcalPerThousand(kcal);
-            store.setAlertsEnabled(alerts.isChecked());
+            store.setAlertPreferences(alerts.isChecked(), starts.isChecked(), quiet.isChecked());
             dialog.dismiss();
             afterSave.run();
         });
+    }
+
+    private static CheckBox checkBox(LinearLayout form, int label, boolean checked) {
+        CheckBox choice = new CheckBox(form.getContext());
+        choice.setText(label);
+        choice.setChecked(checked);
+        choice.setMinHeight(Math.round(48 * form.getResources().getDisplayMetrics().density));
+        form.addView(choice);
+        return choice;
     }
 
     private static EditText field(LinearLayout form, int title, int value) {

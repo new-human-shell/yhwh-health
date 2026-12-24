@@ -13,6 +13,23 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class WalkStoreTest {
+    @Test public void walkAlertsDefaultToSilentSummariesAndKeepExistingOptOut() {
+        Map<String, Object> persisted = new HashMap<>();
+        WalkStore store = new WalkStore(MemoryPreferences.create(persisted));
+        assertTrue(store.quietAlerts());
+        assertFalse(store.shouldNotify(WalkingCadence.Line.LAND));
+        assertTrue(store.shouldNotify(WalkingCadence.Line.FINISHED));
+
+        persisted.put("walk_alerts", false);
+        store = new WalkStore(MemoryPreferences.create(persisted));
+        assertFalse(store.shouldNotify(WalkingCadence.Line.FINISHED));
+        store.setAlertPreferences(true, true, false);
+        WalkStore reopened = new WalkStore(store.preferences);
+        assertFalse(reopened.quietAlerts());
+        assertTrue(reopened.shouldNotify(WalkingCadence.Line.STARS));
+        assertTrue(reopened.shouldNotify(WalkingCadence.Line.FINISHED));
+    }
+
     @Test public void migratesTheLastSavedDayOnceAndAccumulatesNewSteps() {
         LocalDate previousDay = LocalDate.of(2026, 1, 1);
         Map<String, Object> persisted = new HashMap<>();

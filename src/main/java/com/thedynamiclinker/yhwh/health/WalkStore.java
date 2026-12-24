@@ -23,6 +23,8 @@ final class WalkStore {
     private static final String ACTIVE_STEPS = "active_steps";
     private static final String PAUSED = "paused";
     private static final String ALERTS = "walk_alerts";
+    private static final String ALERT_STARTS = "walk_alert_starts";
+    private static final String QUIET_ALERTS = "walk_quiet_alerts";
     private static final String GOAL = "step_goal";
     private static final String MILES = "use_miles";
     private static final String STRIDE = "stride_cm";
@@ -240,6 +242,15 @@ final class WalkStore {
     void setPaused(boolean paused) { preferences.edit().putBoolean(PAUSED, paused).apply(); }
 
     boolean alertsEnabled() { return preferences.getBoolean(ALERTS, true); }
+    boolean alertStarts() { return preferences.getBoolean(ALERT_STARTS, false); }
+    boolean quietAlerts() { return preferences.getBoolean(QUIET_ALERTS, true); }
+    boolean shouldNotify(WalkingCadence.Line line) {
+        return alertsEnabled() && (line == WalkingCadence.Line.FINISHED || alertStarts());
+    }
+    void setAlertPreferences(boolean enabled, boolean starts, boolean quiet) {
+        preferences.edit().putBoolean(ALERTS, enabled).putBoolean(ALERT_STARTS, starts)
+                .putBoolean(QUIET_ALERTS, quiet).apply();
+    }
     void setAlertsEnabled(boolean enabled) { preferences.edit().putBoolean(ALERTS, enabled).apply(); }
 
     int goal() { return preferences.getInt(GOAL, 6_000); }
