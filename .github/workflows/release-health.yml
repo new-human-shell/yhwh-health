@@ -12,18 +12,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: new-human-shell/yhwh-health
-      COMMIT: 'eb043622b41c1043fdd2469c69b08e8de1cbae37'
-      DIGEST: '13c20c5abee628826cec402bf8192b51a18168db716941feabf003c984db3c51'
+      COMMIT: 'cfb8283eeaa0eb8c89f0710d9e87e8daa4272628'
+      DIGEST: 'fbed8b488a4591f6a21b1f0964130b2a4d054a93272da02b4abd83115d757907'
       SIGNER: '84d701e4a2c03b2dce1496a2733ba51f662e91d8601574cc72e4a9b8e1461467'
-      VERSION: '2.0.1'
-      CODE: '9'
+      VERSION: '2.1.1'
+      CODE: '11'
     steps:
       - name: Verify package, certificate and SHA-256 before creating the GitHub release
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/commits/$COMMIT" --jq .sha | grep -Fx "$COMMIT"
           file=yhwh-health.apk
-          curl -fsSL --retry 3 "https://thedynamiclinker.com/yhwh/android/yhwh-health-2.apk" -o "$file"
+          curl -fsSL --retry 3 "https://thedynamiclinker.com/yhwh/android/yhwh-health.apk" -o "$file"
           echo "$DIGEST  $file" | sha256sum -c -
           tools=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           "$tools" verify --print-certs "$file" > signer
@@ -32,6 +32,6 @@ jobs:
           grep -F "package: name='com.thedynamiclinker.yhwh.health.mobile' versionCode='$CODE' versionName='$VERSION'" info
           grep -Fx "application-label:'YHWH Health'" info
           gh release create "v$VERSION" "$file" --target "$COMMIT" --title "YHWH Health v$VERSION" \
-            --notes "Restores the original YHWH Health name. Updates the managed 2.0.0 APK in place and keeps local history. Includes walk alerts, interactive step and sleep charts, day and week overlays, and JSON import/export. SHA-256 $DIGEST"
+            --notes "Adds a customizable local dashboard and optional ChatGPT connection. Keeps focus while editing and handles usage limits. Includes step and sleep charts, daily and weekly overlays, walk alerts, and JSON backup and restore. Updates the managed Android package in place. This APK matches the website download. SHA-256 $DIGEST"
           gh release download "v$VERSION" --pattern "$file" --dir verify
           echo "$DIGEST  verify/$file" | sha256sum -c -
