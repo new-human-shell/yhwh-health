@@ -12,11 +12,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: new-human-shell/yhwh-health
-      COMMIT: 'cfb8283eeaa0eb8c89f0710d9e87e8daa4272628'
-      DIGEST: 'fbed8b488a4591f6a21b1f0964130b2a4d054a93272da02b4abd83115d757907'
+      COMMIT: '4d2d3df43ddcbda708c01d04bbd5a15e82f33d40'
+      DIGEST: '7ddd8dacd16dab4ca336690f442e491a0139de211f414595ec4d95a801ae58b9'
       SIGNER: '84d701e4a2c03b2dce1496a2733ba51f662e91d8601574cc72e4a9b8e1461467'
-      VERSION: '2.1.1'
-      CODE: '11'
+      VERSION: '2.2.0'
+      CODE: '12'
     steps:
       - name: Verify package, certificate and SHA-256 before creating the GitHub release
         run: |
@@ -32,6 +32,6 @@ jobs:
           grep -F "package: name='com.thedynamiclinker.yhwh.health.mobile' versionCode='$CODE' versionName='$VERSION'" info
           grep -Fx "application-label:'YHWH Health'" info
           gh release create "v$VERSION" "$file" --target "$COMMIT" --title "YHWH Health v$VERSION" \
-            --notes "Adds a customizable local dashboard and optional ChatGPT connection. Keeps focus while editing and handles usage limits. Includes step and sleep charts, daily and weekly overlays, walk alerts, and JSON backup and restore. Updates the managed Android package in place. This APK matches the website download. SHA-256 $DIGEST"
+            --notes "Adds Test a feature, saved tool versions and local account checks. The workshop supports reusable formulas and bounded loops. Includes step and sleep charts, daily and weekly overlays, walk alerts, and JSON backup and restore. Updates the managed Android package in place. This APK matches the website download. SHA-256 $DIGEST"
           gh release download "v$VERSION" --pattern "$file" --dir verify
           echo "$DIGEST  verify/$file" | sha256sum -c -
