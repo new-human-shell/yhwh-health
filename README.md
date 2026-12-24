@@ -25,9 +25,7 @@ The local tool renderer can use today’s phone count, daily goal, estimated
 distance, seven-day totals and latest completed sleep duration. These values,
 personal notes, lists and activity records stay on the device. The workshop
 does not read Health Connect. Navigation buttons can open a page or the settings
-editor. Definitions cannot turn on sensors, request permissions, change records,
-send messages, or execute arbitrary JavaScript. New mini-programs run in the
-bundled interpreter. The Android app retains control of every native action.
+editor. Plugins cannot directly access sensors, change health records or send messages. The Android app retains control of every native action.
 
 **Export all** creates a separate unencrypted, private JSON file containing
 definitions and local tool state, which may include your entries and calculated
@@ -134,3 +132,9 @@ The built-in ImageGen tool created the
 [desert-night backdrop](src/main/res/drawable-nodpi/night_walk.webp) from this prompt.
 
 > Create a portrait 4:5 photographic background for a minimalist walking app. A quiet path winds through a rocky desert in the southern Levant at night, with layered mountain silhouettes and a soft Milky Way fading into ink-purple sky. Keep the top third very dark and quiet for white text. Set the horizon low, with subdued lilac highlights on the stone and the path legible near the bottom. Realistic night photography, restrained contrast, subtle grain. No people, lettering, symbols, or UI.
+
+## Tools from chat
+
+A tool can include a JavaScript function body in a `plugin` block. It gets a copy of its own saved data and the current event. It returns rows for the app to draw. Running code in a short-lived worker keeps it away from the page, Android bridge and account credentials. The app checks the first view before saving. Bad code leaves the old tool in place. Changes to app settings go through the app's own checks.
+
+Choose a tool's location button to request approximate location, or its file button to pick a text file to read or save. Sharing opens the system chooser. Only use tools you trust with the data you give them. Use history to restore older tools. Restoring a tool cannot take back a file sent or saved outside the app. Adding a new Android capability that the app does not yet expose requires a new build.
