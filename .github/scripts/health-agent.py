@@ -10,10 +10,10 @@ if sys.argv[1]=='download':
     path=pathlib.Path('health.apk')
     for host in ('ld0.org','thedynamiclinker.com'):
         sp.check_call(['curl','-fsSL','--retry','3','--max-time','90','https://'+host+'/yhwh/android/yhwh-health.apk','-o',str(path)])
-        assert hashlib.sha256(path.read_bytes()).hexdigest()=='7ddd8dacd16dab4ca336690f442e491a0139de211f414595ec4d95a801ae58b9'
+        assert hashlib.sha256(path.read_bytes()).hexdigest()=='a66d24b6e81f8b54a547b07bccb206d44b5de853bbaf9c192c6005baf9d7af3c'
     assert signer in sp.check_output([tool,'verify','--print-certs',str(path)]).decode()
     with zipfile.ZipFile(path) as z:
-        assert hashlib.sha256(z.read('assets/agent/workshop.js')).hexdigest()=='c803c97b213fcc69c944bfb14f53c3fa3e1cc3c27d2b8523a646d9b00c2a0c6a'
+        assert hashlib.sha256(z.read('assets/agent/workshop.js')).hexdigest()=='d1ea885f77a386847b20cf7d435d8cbe9f6ddc87b724c32b153a1567674bc775'
         assert not any(b'SignInFixture' in z.read(f) for f in z.namelist() if f.endswith('.dex'))
     print('Both signed releases and Health workshop confirmed.')
     sys.exit(0)
