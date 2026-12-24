@@ -1,12 +1,8 @@
 package com.thedynamiclinker.yhwh.health;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.net.Uri;
-import android.provider.Settings;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ScrollView;
@@ -23,7 +19,6 @@ import java.util.concurrent.TimeUnit;
 @SuppressLint("ViewConstructor") // MainActivity creates this view to provide the permission host.
 final class SleepPanel extends ScrollView {
     private static final int REQUEST_MOTION = 207;
-    private static final String ASKED_MOTION = "asked_motion_for_sleep";
     private final Activity activity;
     private final SleepTracking tracker;
     private final TextView duration;
@@ -88,8 +83,11 @@ final class SleepPanel extends ScrollView {
 
     boolean onPermissionsResult(int requestCode) {
         if (requestCode != REQUEST_MOTION) return false;
-        if (tracker.allowed()) tracker.enable();
-        else render();
+        if (tracker.allowed()) enableAfterPermission();
+        else {
+            render();
+            PermissionHelp.motionDenied(activity, PermissionHelp.SLEEP_SETTINGS);
+        }
         return true;
     }
 
@@ -99,15 +97,12 @@ final class SleepPanel extends ScrollView {
             tracker.enable();
             return;
         }
-        var preferences = activity.getSharedPreferences("sleep_sessions", Activity.MODE_PRIVATE);
-        if (preferences.getBoolean(ASKED_MOTION, false)
-                && !activity.shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)) {
-            activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", activity.getPackageName(), null)));
-            return;
-        }
-        preferences.edit().putBoolean(ASKED_MOTION, true).apply();
-        activity.requestPermissions(new String[] { Manifest.permission.ACTIVITY_RECOGNITION }, REQUEST_MOTION);
+        PermissionHelp.requestMotion(activity, REQUEST_MOTION, PermissionHelp.SLEEP_SETTINGS);
+    }
+
+    void enableAfterPermission() {
+        if (tracker.available() && tracker.allowed()) tracker.enable();
+        render();
     }
 
     private void render() {

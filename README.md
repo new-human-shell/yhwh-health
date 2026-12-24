@@ -1,15 +1,19 @@
 # YHWH Health
 
-### Agent workshop · 2.1.1
+## Agent workshop
 
 From Walk, choose **Connect agent** to preview a local example or use ChatGPT.
 **My tools** opens your saved cards directly. Tap **Done** to return to Walk.
 For example, ask “Put my history above today’s steps, make the accents teal,
 and call the connected button My agent with a smaller Talk to ChatGPT subtitle.”
 Or ask for a seven-day walking dashboard, a personal checklist or an interactive
-scorekeeper. Review the preview, then tap **Add to YHWH Health**. Under
+scorekeeper. If you choose **Preview first**, tap **Add to YHWH Health** to keep the result. Under
 **My snippets**, edit, disable, reorder or remove an item. **Undo** swaps in
 the previous saved set. A default tab change takes effect on a fresh launch.
+
+Choose **Apply with ChatGPT** to add a tool from a description. The app checks the reply before saving it. **Preview first** lets you try the result before installing it. Requests can use credits. A tool can add inputs, buttons, calculations and lists. It can only call actions the app supports. For a file list, choose a folder on your phone. The list stays local.
+
+Open **My snippets** to edit a tool or use **Undo**. **Version history** keeps up to ten previous sets of tools on the device, depending on size and available space. **Export all** saves the current set and its values. Keep that file private. Use **Import** in the same app on another phone to restore it. The export omits older versions and sign-in details.
 
 Connecting is optional. Sign in through your browser on an eligible plan, then
 return to the app. The app sends your explicit request, capability descriptions

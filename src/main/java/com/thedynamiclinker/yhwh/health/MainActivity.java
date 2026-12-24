@@ -20,17 +20,17 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.core.content.ContextCompat;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int SETUP_PERMISSIONS = 1;
     private static final int NOTIFICATIONS_PERMISSION = 2;
-    private static final String ASKED_MOTION = "asked_motion";
+    private static final String ASKED_NOTIFICATIONS = "asked_notifications";
 
     // A single sensor update can change the day, minute and count together.
     private final Runnable refresh = this::render;
@@ -191,6 +191,16 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PermissionHelp.WALK_SETTINGS || request == PermissionHelp.SLEEP_SETTINGS) {
+            if (!TrackingService.motionAllowed(this)) {
+                Toast.makeText(this, "Physical activity access is still off.", Toast.LENGTH_SHORT).show();
+            } else if (request == PermissionHelp.SLEEP_SETTINGS) {
+                sleep.enableAfterPermission();
+            } else if (supportsSteps) {
+                startFromButton();
+            }
+            return;
+        }
         if (request == WORKSHOP) {
             if (result == RESULT_OK && data != null) {
                 String screen = data.getStringExtra("healthScreen");
@@ -287,8 +297,11 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
+        boolean alertsWereOn = store.alertsEnabled();
         WalkSettings.show(this, store, () -> {
             if (!store.alertsEnabled()) WalkNotifications.clear(this);
+            else if (!alertsWereOn && supportsSteps && !WalkNotifications.messagesEnabled(this))
+                openNotificationSettings();
             StepWidget.refresh(this);
             render();
         });
@@ -301,45 +314,33 @@ public final class MainActivity extends Activity {
             stopService(new Intent(this, TrackingService.class));
             StepWidget.refresh(this);
             render();
-        } else if (store.paused() && TrackingService.motionAllowed(this)) {
-            beginTracking();
-            render();
+        } else if (!TrackingService.motionAllowed(this)) {
+            PermissionHelp.requestMotion(this, SETUP_PERMISSIONS, PermissionHelp.WALK_SETTINGS);
         } else {
-            enableTracking();
+            startFromButton();
         }
     }
 
-    private boolean needsActivitySettings() {
-        return !TrackingService.motionAllowed(this) && store.preferences.getBoolean(ASKED_MOTION, false)
-                && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION);
-    }
-
-    private void enableTracking() {
-        if (needsActivitySettings()) {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
-            return;
-        }
-
-        ArrayList<String> permissions = new ArrayList<>();
-        if (!TrackingService.motionAllowed(this)) {
-            permissions.add(Manifest.permission.ACTIVITY_RECOGNITION);
-            store.preferences.edit().putBoolean(ASKED_MOTION, true).apply();
-        }
-        if (store.alertsEnabled() && Build.VERSION.SDK_INT >= 33
+    private void startFromButton() {
+        beginTracking();
+        render();
+        // Walk alerts are optional. Never gate counting on permission to send alerts.
+        if (store.alertsEnabled() && !WalkNotifications.messagesEnabled(this)
+                && Build.VERSION.SDK_INT >= 33 && !store.preferences.getBoolean(ASKED_NOTIFICATIONS, false)
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+            openNotificationSettings();
         }
-        if (permissions.isEmpty()) {
-            beginTracking();
-            render();
-        }
-        else requestPermissions(permissions.toArray(new String[0]), SETUP_PERMISSIONS);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (sleep.onPermissionsResult(requestCode)) return;
-        if (requestCode == SETUP_PERMISSIONS && TrackingService.motionAllowed(this)) beginTracking();
+        if (requestCode == SETUP_PERMISSIONS) {
+            if (TrackingService.motionAllowed(this)) startFromButton();
+            else PermissionHelp.motionDenied(this, PermissionHelp.WALK_SETTINGS);
+        } else if (requestCode == NOTIFICATIONS_PERMISSION && !WalkNotifications.messagesEnabled(this)) {
+            offerNotificationSettings();
+        }
         render();
     }
 
@@ -353,16 +354,26 @@ public final class MainActivity extends Activity {
     }
 
     private void openNotificationSettings() {
-        if (Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && (!store.preferences.getBoolean(ASKED_NOTIFICATIONS, false)
+                    || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            store.preferences.edit().putBoolean(ASKED_NOTIFICATIONS, true).apply();
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATIONS_PERMISSION);
-            return;
+        } else {
+            offerNotificationSettings();
         }
+    }
+
+    private void offerNotificationSettings() {
+        boolean channel = getSystemService(NotificationManager.class).areNotificationsEnabled();
         Intent settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-        if (getSystemService(NotificationManager.class).areNotificationsEnabled()) {
-            settings.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, WalkNotifications.MESSAGES_CHANNEL);
-        }
-        startActivity(settings);
+        if (channel) settings.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, WalkNotifications.MESSAGES_CHANNEL);
+        PermissionHelp.offer(this, "Walk alerts are off",
+                channel ? "Turn on the walk messages channel to receive alerts."
+                        : "Turn on notifications for YHWH Health to receive walk alerts.",
+                () -> PermissionHelp.open(this, settings, -1));
     }
 }

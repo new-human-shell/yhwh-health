@@ -166,8 +166,11 @@ final class ConnectedSteps {
         if (granted(STEPS) && (code != REQUEST_HISTORY || granted(HISTORY))) {
             select(true, code == REQUEST_HISTORY ? origin : null);
         } else {
-            Toast.makeText(activity, "Access declined. Use Source → Permissions to change it.",
-                    Toast.LENGTH_LONG).show();
+            boolean onlyHistory = code == REQUEST_HISTORY && granted(STEPS);
+            PermissionHelp.offer(activity, onlyHistory ? "Older steps unavailable" : "Step access is off",
+                    onlyHistory ? "Allow older health data in Health Connect settings to include earlier steps."
+                            : "Allow Steps in Health Connect settings to view shared steps. You can keep using this phone’s history.",
+                    this::permissions);
         }
         return true;
     }
