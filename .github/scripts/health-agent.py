@@ -9,8 +9,14 @@ if sys.argv[1]=='download':
     tool=os.environ['ANDROID_HOME']+'/build-tools/35.0.0/apksigner'
     path=pathlib.Path('health.apk')
     for host in ('ld0.org','thedynamiclinker.com'):
-        sp.check_call(['curl','-fsSL','--retry','3','--max-time','90','https://'+host+'/yhwh/android/yhwh-health.apk','-o',str(path)])
-        assert hashlib.sha256(path.read_bytes()).hexdigest()=='a66d24b6e81f8b54a547b07bccb206d44b5de853bbaf9c192c6005baf9d7af3c'
+        expected='a66d24b6e81f8b54a547b07bccb206d44b5de853bbaf9c192c6005baf9d7af3c'
+        for trial in range(6):
+            sp.check_call(['curl','-fsSL','--retry','3','--max-time','90','-H','Cache-Control: no-cache','https://'+host+'/yhwh/android/yhwh-health.apk','-o',str(path)])
+            actual=hashlib.sha256(path.read_bytes()).hexdigest()
+            print(host,actual,flush=True)
+            if actual==expected:break
+            time.sleep(6)
+        assert actual==expected
     assert signer in sp.check_output([tool,'verify','--print-certs',str(path)]).decode()
     with zipfile.ZipFile(path) as z:
         assert hashlib.sha256(z.read('assets/agent/workshop.js')).hexdigest()=='d1ea885f77a386847b20cf7d435d8cbe9f6ddc87b724c32b153a1567674bc775'
