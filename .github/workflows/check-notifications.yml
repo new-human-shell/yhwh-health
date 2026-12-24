@@ -1,0 +1,42 @@
+name: Test quiet exercise alerts, real upgrade and installed plugin
+on:
+  push:
+    branches: [checks/quiet-notifications-2.3.2]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch the two checked source builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for pair in old:51493307958:a5c36245443fd46f120e75642c24a5fdf6311ec2 new:51497070766:0d159a8e2f4897f33646cf1db77d7206f6f08ab9; do
+            IFS=: read -r variant build sha <<< "$pair"
+            for attempt in {1..40}; do
+              state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build" --jq .status)
+              [[ "$state" == completed ]] && break
+              sleep 10
+            done
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build" | jq -e --arg sha "$sha" '.head_sha==$sha and .conclusion=="success"'
+            gh run download "$build" --repo "$GITHUB_REPOSITORY" --name health-unsigned --dir "$RUNNER_TEMP/$variant"
+          done
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          bash .github/scripts/health-check/build-check.sh
+      - name: Enable emulator acceleration
+        run: sudo setfacl -m "u:$USER:rw" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          target: default
+          disable-animations: true
+          script: bash .github/scripts/health-check/run-check.sh
