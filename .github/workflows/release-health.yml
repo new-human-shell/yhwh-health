@@ -12,11 +12,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: new-human-shell/yhwh-health
-      COMMIT: '9be79e880c9219559c14c93648a8075989ca8d7a'
-      DIGEST: 'e50b7bb1b24fb0636d673653e3596325d759babb7b17b90d2e92007e5aca12b5'
+      COMMIT: '27b553e09d46fdb63724c9cc28db68d5f7afde06'
+      DIGEST: 'a9e26969fe590615d1d58bd732093acbe2316d0e93a95d6b46f160e1ba16432a'
       SIGNER: '84d701e4a2c03b2dce1496a2733ba51f662e91d8601574cc72e4a9b8e1461467'
-      VERSION: '2.2.3'
-      CODE: '15'
+      VERSION: '2.3.0'
+      CODE: '16'
     steps:
       - name: Verify package, certificate and SHA-256 before creating the GitHub release
         run: |
