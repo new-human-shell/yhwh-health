@@ -80,7 +80,24 @@ def snapshot():
         try:
             if "dumped" in shell("uiautomator", "dump", SCREEN).lower():
                 root = ET.fromstring(adb("exec-out", "cat", SCREEN))
-                return [n for n in root.iter("node") if n.get("package") == PKG]
+                nodes = list(root.iter("node"))
+                # A stock test AVD can put a newly installed app behind a
+                # system permission dialog. Decline optional permissions.
+                permission = [n for n in nodes if n.get("package", "").endswith(".permissioncontroller")]
+                deny = lookup(permission, "Don’t allow")
+                if deny is None:
+                    deny = lookup(permission, "Don't allow")
+                if deny is not None:
+                    tap(deny)
+                    continue
+                system = [n for n in nodes if n.get("package") in ("android", "com.android.systemui")]
+                dialog_text = " ".join(" ".join(labels(n)) for n in system)
+                if "quickstep" in dialog_text and "responding" in dialog_text:
+                    close = lookup(system, "Close app")
+                    if close is not None:
+                        tap(close)
+                        continue
+                return [n for n in nodes if n.get("package") == PKG]
         except (ET.ParseError, sp.SubprocessError):
             continue
     raise AssertionError("Cannot inspect emulator UI")
@@ -125,6 +142,12 @@ def find(name, hit=False, prefix=False):
     for attempt in range(15):
         rows = snapshot()
         node = lookup(rows, name, prefix)
+        if node is None and name == "Connect agent":
+            node = next((r for r in rows if r.get("resource-id","").endswith(":id/health_agent") and r.get("clickable")=="true"), None)
+        if node is None and attempt in (2,7,13):
+            visible = ET.fromstring(adb("exec-out", "cat", SCREEN))
+            print("Visible controls", [(r.get("package"),r.get("resource-id"),(r.get("text") or r.get("content-desc") or "")[:65]) for r in visible.iter("node") if r.get("text") or r.get("content-desc")][:24], flush=True)
+            print("Focus",[l.strip() for l in shell("dumpsys","window").splitlines() if "mCurrentFocus" in l],flush=True)
         if node is not None:
             if hit:
                 _, y, _, b = rect(node)

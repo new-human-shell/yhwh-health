@@ -17,6 +17,11 @@ test_phase() {
   echo "$status"
   grep -Fq "proof=PASS $1" <<< "$status"
 }
+if [[ "$HEALTH_SUITE" == tools ]]; then
+  cp "$RUNNER_TEMP/new.apk" yhwh-health.apk
+  TEST_APP=health python3 tools.py device
+  exit 0
+fi
 adb -e shell input keyevent KEYCODE_WAKEUP
 adb -e shell wm dismiss-keyguard
 clean
@@ -32,5 +37,3 @@ for legacy in seed seedBlocked; do
   if [[ "$legacy" == seed ]]; then test_phase upgrade; else test_phase blocked; fi
 done
 clean
-cp "$RUNNER_TEMP/new.apk" yhwh-health.apk
-TEST_APP=health python3 tools.py device
