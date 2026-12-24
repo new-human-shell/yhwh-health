@@ -32,7 +32,7 @@ const root=path.resolve(__dirname,'../src/main/assets/agent');
       }};
     });
     await p.goto('https://agent.appassets.androidplatform.net/index.html');
-    const example=t=>p.locator('#ws-examples button').filter({hasText:t}).click();
+    const example=t=>require('./preview-fixture.cjs')(p,t);
     const click=s=>p.click(s);
     await example('Walk at a glance');
     assert.match(await p.textContent('#ws-preview'),/2035/);

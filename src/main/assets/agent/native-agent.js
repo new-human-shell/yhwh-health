@@ -1,12 +1,7 @@
 (() => {
   'use strict';
   const host = window.SettingsHost;
-  const example = {title:'Walk at a glance',place:'home',blocks:[
-    {type:'meter',label:'Steps today',expr:'steps',max:'goal'},
-    {type:'value',label:'Remaining',unit:'steps',expr:['max',0,['-','goal','steps']]},
-    {type:'value',label:'Daily average · 7 days',unit:'steps',expr:['round',['/','steps7','days7']],when:'days7'},
-    {type:'button',label:'Open today’s chart',action:'open',args:{screen:'history'}}
-  ]};
+
   const targets=['agent','tools','walk','diet','sleep','title','settings','history'];
   const isColor=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
   const valid=(k,v)=>{
@@ -70,21 +65,8 @@
     check:{controls:checkUI},
     merge:(all,next)=>{const controls=[...(all.ui||[]),...(next.ui||[])];Object.assign(all,next);if(controls.length)all.ui=controls},
     guide:'This is a local health dashboard. Only names and descriptions of variables are provided. Never ask for personal readings or diagnose, advise treatment, change medical records, tracking, system permissions, or the actual step goal. A separate local goal input is OK. Widget data is user-managed. History opens today’s chart. tabs is order of Walk, Diet and Sleep. startTab applies at next cold start. '+
-      'For existing controls use options.ui (controls) as an array of 1–32 rules like {"target":"agent","when":"connected","title":"My agent","subtitle":"Ask me","size":18,"subtitleSize":12}. Valid targets '+targets.join(', ')+
+      "For existing controls use options.ui (controls) as an array of 1–32 rules. Valid targets "+targets.join(', ')+
       '. Each rule needs target and at least one edit. Optional when always/connected/disconnected. Allowed properties title and subtitle (1–48 characters), size integer 11–28, subtitleSize 10–20, radius 0–32, font serif/monospace/sans-serif, color, subtitleColor and background #RRGGBB. Existing buttons retain behavior.',
-    examples:[
-      {ask:'Show steps left today and this week’s average, with a shortcut to my chart.',tool:example},
-      {ask:'Put history first and use a teal palette. Give the connected agent button two lines.',tool:{
-        title:'Moonlit walks',place:'home',options:{accent:'#A3EAD2',stepsColor:'#FFFFFF',background:'#0F1F24',historyFirst:true,
-          ui:[{target:'agent',when:'connected',title:'My agent',subtitle:'Talk to ChatGPT',size:17,subtitleSize:11},
-            {target:'sleep',title:'Sleep',font:'serif'}]},blocks:[]}},
-      {ask:'Give me a local checklist, water counter and notes for a new day.',tool:{
-        title:'My daily reset',place:'home',blocks:[
-          {type:'stepper',label:'Glasses of water',key:'glasses',start:0},
-          {type:'check',label:'Packed a snack',key:'snack',start:0},
-          {type:'button',label:'Reset count and checkbox',set:{glasses:0,snack:0}},
-          {type:'note',label:'Personal notes',key:'journal'}
-        ]}}
-    ]
+
   });
 })();
