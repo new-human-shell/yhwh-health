@@ -243,6 +243,13 @@ if(window.webkit?.messageHandlers?.healthHost){
   window.Plan={command:(op,payload)=>native('plan',{op,payload}).catch(e=>{
     window.dispatchEvent(new CustomEvent('plan-result',{detail:{type:op,message:e.message||String(e)}}));
   })};
+  window.NativeCapabilities={
+    describe:()=>JSON.stringify({version:1,operations:['page'],schemas:{page:{title:'text',html:'document'}},permissions:[],services:[],providers:[],sensors:[],intents:[]}),
+    request:async(token,raw)=>{try{const req=JSON.parse(raw);if(req.op!=='page')throw Error('Unsupported iOS action.');
+      const value=await native('page',{title:req.title,html:req.html});
+      window.dispatchEvent(new CustomEvent('native-capability',{detail:{token,ok:true,value}}));
+    }catch(e){window.dispatchEvent(new CustomEvent('native-capability',{detail:{token,ok:false,error:{message:e.message||String(e)}}}));}}
+  };
   window.Snippets={exportFile:contents=>native('export',{filename:'yhwh-health-tools.json',contents}).catch(report),
     importFile:async()=>{try{const json=await native('import');window.dispatchEvent(new CustomEvent('snippet-file',{detail:{json}}));}
       catch(e){window.dispatchEvent(new CustomEvent('snippet-file',{detail:{message:e.message||String(e)}}));}}};

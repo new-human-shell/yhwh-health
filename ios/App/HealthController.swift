@@ -89,6 +89,11 @@ final class HealthController: UIViewController, WKNavigationDelegate, WKScriptMe
                     let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json, .plainText], asCopy: true)
                     picker.delegate = self
                     present(picker, animated: true)
+                case "page":
+                    guard presentedViewController == nil, let title = body["title"] as? String,
+                          let html = body["html"] as? String, html.utf8.count <= 192_000 else { throw invalid() }
+                    present(UINavigationController(rootViewController: FeaturePage(title: String(title.prefix(90)), html: html)), animated: true)
+                    replyHandler(true, nil)
                 case "share":
                     guard let text = body["text"] as? String, text.utf8.count <= 24000, presentedViewController == nil else { throw invalid() }
                     let chooser = UIActivityViewController(activityItems: [text], applicationActivities: nil)
