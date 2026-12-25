@@ -1,10 +1,12 @@
 import UIKit
 import WebKit
 import UniformTypeIdentifiers
+import WidgetKit
 
 final class HealthController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {
     private var web: WKWebView!
     private let sensors = Sensors()
+    private let alerts = WalkingAlerts()
     private var plan: PlanBridge!
     private var importReply: ((Any?, String?) -> Void)?
     private var exportURL: URL?
@@ -58,6 +60,14 @@ final class HealthController: UIViewController, WKNavigationDelegate, WKScriptMe
                 case "plan":
                     guard let op = body["op"] as? String, let payload = body["payload"] as? String, payload.utf8.count <= 180_000 else { throw invalid() }
                     plan.command(op, payload: payload)
+                    replyHandler(true, nil)
+                case "snapshot":
+                    guard let count = body["steps"] as? Int, let goal = body["goal"] as? Int, count >= 0,
+                          (1...100000).contains(goal), let day = body["day"] as? String, day == WalkSnapshot.dateKey(Date()) else { throw invalid() }
+                    if WalkSnapshot(day: day, steps: count, goal: goal).saveIfChanged() { WidgetCenter.shared.reloadTimelines(ofKind:"WalkWidget") }
+                    replyHandler(true, nil)
+                case "walkAlerts":
+                    try await alerts.configure(body["enabled"] as? Bool == true, request: body["request"] as? Bool == true)
                     replyHandler(true, nil)
                 case "healthAuthorize":
                     try await sensors.authorize()

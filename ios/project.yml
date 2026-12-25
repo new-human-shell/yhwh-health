@@ -13,6 +13,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
       - path: UI
         type: folder
         buildPhase: resources
@@ -21,6 +22,9 @@ targets:
         buildPhase: resources
       - path: ../src/main/res/drawable-nodpi/night_walk.webp
         buildPhase: resources
+    dependencies:
+      - target: WalkWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.ld0.yhwh-health
@@ -28,6 +32,24 @@ targets:
         INFOPLIST_FILE: Info.plist
         CODE_SIGN_ENTITLEMENTS: Health.entitlements
         CODE_SIGN_STYLE: Automatic
+  WalkWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.ld0.yhwh-health.widget
+        CODE_SIGN_ENTITLEMENTS: Widget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Generated/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: YHWH Health Steps
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
   YHWHHealth:
     build:

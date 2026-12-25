@@ -37,9 +37,14 @@ async function boot() {
   });
   const data=await new Promise((resolve,reject)=>{const get=db.transaction('history').objectStore('history').get('state');get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);});
   if(data){dataset=data.dataset;tracking=data.tracking;}
-  ready=true;render();
+  ready=true;render();syncWidget();
+  if(prefs.walkAlerts&&tracking.on)await native('walkAlerts',{enabled:true,request:false});
   await refreshMotion();
   if(sleepAccess)await refreshSleep();
+}
+function syncWidget(){
+  if(!ready||!window.webkit?.messageHandlers?.healthHost)return;
+  const key=H.dateKey(Date.now());native('snapshot',{steps:findDay(key).total,goal:prefs.goal,day:key}).catch(report);
 }
 function findDay(key){return dataset.steps.find(d=>d.date===key)??{date:key,total:0,minutes:[]};}
 function localMetrics(){
@@ -79,7 +84,7 @@ async function refreshMotion() {
       span[0]=end;if(end===stop)tracking.segments.shift();
       if(!tracking.segments.length||boundary===end)await save();
     }
-    await save();if(page==='WALK'||page==='history')render();
+    await save();syncWidget();if(page==='WALK'||page==='history')render();
   } finally {pulling=false;}
 }
 async function toggleTracking(){
@@ -90,7 +95,7 @@ async function toggleTracking(){
     await native('phone',{start:now-1000,end:now});
     tracking.on=true;tracking.cursor=Date.now();
   }
-  await save();render();await refreshMotion();
+  await save();render();if(prefs.walkAlerts)await native('walkAlerts',{enabled:tracking.on,request:false});await refreshMotion();
 }
 async function refreshSleep(){
   const now=Date.now();appleSleep=await native('healthSleep',{start:now-30*H.day,end:now});
@@ -153,9 +158,15 @@ function drawSettings(b){
   const settings=section(el('h2','Step settings'));
   for(const [k,label,min,max] of [['goal','Daily goal',1,100000],['stride','Step length (cm)',10,250],['kcal','Estimated kcal per 1,000 steps',0,500]]) {
     const l=el('label',label),i=el('input');i.type='number';i.min=min;i.max=max;i.value=prefs[k];
-    i.onchange=()=>{const x=i.valueAsNumber;if(!Number.isInteger(x)||x<min||x>max){i.value=prefs[k];return;}prefs[k]=x;localStorage.setItem('walk.settings',JSON.stringify(prefs));};l.append(i);settings.append(row(l));
+    i.onchange=()=>{const x=i.valueAsNumber;if(!Number.isInteger(x)||x<min||x>max){i.value=prefs[k];return;}prefs[k]=x;localStorage.setItem('walk.settings',JSON.stringify(prefs));syncWidget();};l.append(i);settings.append(row(l));
   }
   settings.append(row(el('span','Distance'),...['km','mi'].map(u=>btn(u,()=>{prefs.unit=u;localStorage.setItem('walk.settings',JSON.stringify(prefs));render();},prefs.unit===u?'primary':''))));
+  settings.append(btn(prefs.walkAlerts?'Turn off walking alerts':'Enable walking alerts',async()=>{
+    const enabled=!prefs.walkAlerts;
+    await native('walkAlerts',{enabled,request:enabled});
+    if(enabled&&!tracking.on)await native('walkAlerts',{enabled:false,request:false});
+    prefs.walkAlerts=enabled;localStorage.setItem('walk.settings',JSON.stringify(prefs));render();
+  }),el('p','Start and finish alerts use live steps while the app is active.','subtle'));
   b.append(settings,section(el('h2','Import / export'),el('p','Back up local steps and imported sleep sessions. Apple Health readings stay in Apple Health.'),
     row(btn('Import history',async()=>{if(!ready)throw Error('History is still loading.');const imported=H.parse(await native('import'));pendingImport=imported;$('backup-summary').textContent=imported.steps.length+' days and '+imported.sleep.length+' sleep intervals. Overlapping minutes keep the larger count.';$('backup-confirm').showModal();}),
       btn('Export history',()=>native('export',{filename:'yhwh-health.json',contents:JSON.stringify(dataset)})))),btn('Back to Walk',()=>navigate('WALK')));
@@ -267,7 +278,7 @@ if(window.webkit?.messageHandlers?.healthHost){
 $('settings').onclick=()=>navigate('settings');
 $('agent-done').onclick=()=>navigate('WALK');$('agent-connect').onclick=()=>Workshop.open();
 $('cancel-import').onclick=()=>{pendingImport=null;$('backup-confirm').close();};
-$('merge-import').onclick=async()=>{try{if(!pendingImport)return;dataset=H.merge(dataset,pendingImport);pendingImport=null;await save();$('backup-confirm').close();navigate('WALK');report('History merged.');}catch(e){report(e);}};
+$('merge-import').onclick=async()=>{try{if(!pendingImport)return;dataset=H.merge(dataset,pendingImport);pendingImport=null;await save();syncWidget();$('backup-confirm').close();navigate('WALK');report('History merged.');}catch(e){report(e);}};
 window.addEventListener('health-resume',()=>{refreshMotion().catch(report);if(sleepAccess)refreshSleep().catch(report);});
 setInterval(()=>{if(!document.hidden)refreshMotion().catch(report);},60000);
 document.addEventListener('DOMContentLoaded',()=>boot().catch(report));
