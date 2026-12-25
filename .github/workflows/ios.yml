@@ -29,11 +29,16 @@ jobs:
         run: |
           set -eu
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
           xcodebuild -project YHWHHealth.xcodeproj -scheme YHWHHealth -configuration Debug \
-            -destination "id=$device" -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+            -destination "id=$device" -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO build
           xcrun simctl install "$device" DerivedData/Build/Products/Debug-iphonesimulator/YHWHHealth.app
-          xcrun simctl launch "$device" org.ld0.yhwh-health
+          if ! xcrun simctl launch "$device" org.ld0.yhwh-health; then
+            xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "YHWHHealth" || (eventMessage CONTAINS[c] "YHWHHealth" && (process == "SpringBoard" || process == "ReportCrash"))' | tail -120 || true
+            find "$HOME/Library/Logs/DiagnosticReports" -name 'YHWHHealth*.ips' -exec head -c 12000 {} \; || true
+            exit 1
+          fi
       - name: Package device build for signing
         run: |
           set -eu
