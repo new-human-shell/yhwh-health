@@ -1,0 +1,29 @@
+:root{color-scheme:dark;--bg:#100d15;--accent:#dfc7f8;--panel:#24202c;--text:#f6eff9;--quiet:#c9becf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,sans-serif;line-height:1.45}
+main{max-width:700px;margin:auto;padding:16px 16px 32px}
+h1,h2,h3,p{margin:0}h1{font-size:23px}h2{font-size:20px}h3{font-size:16px}p{color:var(--quiet)}
+header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between}nav{margin:12px 0 15px}
+button,input,select{font:inherit}button,select,input{border:1px solid #5a505f;background:#2c2533;border-radius:12px;color:inherit;padding:9px 12px;min-height:44px}
+button{cursor:pointer}button.primary,button[aria-pressed=true]{color:#17111e;background:var(--accent);border-color:transparent;font-weight:600}
+button:disabled{opacity:.55}section{padding:16px;border-radius:16px;background:var(--panel);margin:12px 0}
+section>*+*,main>p,.space{margin-top:10px}
+.hero{background:linear-gradient(180deg,#13101bd4,#17132080),url(../night_walk.webp) center 65%/cover;min-height:226px;display:flex;flex-direction:column;justify-content:center}
+.hero.plain{background:var(--panel)}
+.count{font-size:52px;font-weight:740;line-height:1.12;letter-spacing:-2px;color:var(--accent);font-variant-numeric:tabular-nums}
+.plain-button{border:0;background:transparent;text-align:left;padding:0}
+.progress{height:7px;background:#4e4357;border-radius:8px;overflow:hidden}.progress span{display:block;height:100%;background:var(--accent)}
+.subtle{font-size:14px;color:var(--quiet)}.row label{display:grid;gap:4px;flex:1}
+input[type=number]{width:100%;max-width:180px}
+.history-row,.diet-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}.diet-row strong{flex:1}
+.chart-scroll{overflow-x:auto;touch-action:pan-x pan-y}.bars{display:flex;align-items:stretch;gap:3px;height:136px}
+.bar{flex:1;min-width:18px;min-height:0;background:transparent;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:2px;color:var(--quiet);font-size:10px;white-space:nowrap}
+.bar i{background:#94cda3;min-height:1px;border-radius:3px 3px 0 0}.bar i.sleep{background:#b599d9}.bar i.estimated{background:#dcb47d}
+#notice{overflow-wrap:anywhere}#agent-home{background:#fcfaf4;color:#211e20;min-height:100vh;color-scheme:light}
+#agent-home button{color:#221c25;background:#efe5f4}#agent-home p{color:#655d68}
+dialog{background:#28202d;color:var(--text);border:1px solid #67586f;border-radius:16px;width:min(94%,580px)}
+dialog::backdrop{background:#0009}#backup-confirm p{margin:1em 0}
+#ws-dialog{color-scheme:light;background:#fcfaf4;color:#242027}
+#ws-dialog input,#ws-dialog button,#ws-dialog select{color:inherit}
+[hidden]{display:none!important}
